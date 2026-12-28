@@ -1,0 +1,36 @@
+{
+  "model": "llama3.2",
+  "options": {
+    "temperature": 0.1,
+    "num_predict": 260,
+    "num_ctx": 1536
+  },
+  "cold_start": {
+    "n": 1,
+    "ok": true,
+    "latency_ms": 27011.21,
+    "tokens": {
+      "prompt_tokens": 415,
+      "completion_tokens": 175,
+      "total_tokens": 590
+    },
+    "error": null
+  },
+  "warm_runs": {
+    "n": 4,
+    "succeeded": 4,
+    "errors": 0,
+    "error_rate_pct": 0.0,
+    "avg_ms": 17130.1,
+    "p50_ms": 15860.7,
+    "p95_ms": 20357.0,
+    "p99_ms": 20967.9,
+    "avg_total_tokens": 573.5,
+    "raw_latencies_ms": [
+      21120.65,
+      16029.78,
+      15691.57,
+      15678.46
+    ]
+  }
+}

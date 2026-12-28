@@ -44,11 +44,19 @@ def _warmup_ollama_async(base_url: str, model: str) -> None:
 
 
 def _touch_heartbeat() -> None:
+    now_txt = str(time.time())
+    targets = [HEARTBEAT_FILE]
     try:
-        HEARTBEAT_FILE.parent.mkdir(parents=True, exist_ok=True)
-        HEARTBEAT_FILE.write_text(str(time.time()), encoding="utf-8")
+        shared_hb = Path(get_settings().private_storage_dir) / ".worker_heartbeat"
+        targets.append(shared_hb)
     except Exception:
         pass
+    for path in targets:
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(now_txt, encoding="utf-8")
+        except Exception:
+            pass
 
 configure_json_logging(service_name="tracepilot-worker", level=get_settings().log_level)
 logger = logging.getLogger("tracepilot.worker")
@@ -58,6 +66,7 @@ _stop_event = threading.Event()
 
 def _heartbeat_loop(case_id: str, lease_token: str, interval_s: float, done_event: threading.Event) -> None:
     while not done_event.wait(timeout=interval_s):
+        _touch_heartbeat()
         db = SessionLocal()
         try:
             ok = renew_lease(db, case_id, lease_token)

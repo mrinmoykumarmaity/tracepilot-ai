@@ -33,21 +33,27 @@ def _disk_status() -> dict:
             "free_gb": free_gb,
             "used_pct": used_pct,
             "healthy": free_gb >= 2.0,
+            "scope": "container_vm_filesystem",
+            "note": "Reflects the Docker VM or local filesystem where the API process runs; monitor host disk separately.",
         }
     except Exception:
-        return {"total_gb": None, "used_gb": None, "free_gb": None, "used_pct": None, "healthy": False}
+        return {"total_gb": None, "used_gb": None, "free_gb": None, "used_pct": None, "healthy": False, "scope": "unavailable"}
 
 
 def _worker_status(db: Session) -> dict:
-    """Determine worker health via heartbeat file freshness or recent completed job telemetry."""
-    hb_path = Path("/tmp/worker_heartbeat")
-    if hb_path.exists():
-        try:
-            age_s = round(max(0.0, time.time() - float(hb_path.read_text(encoding="utf-8").strip())), 1)
-            return {"source": "heartbeat_file", "healthy": age_s < 30.0, "heartbeat_age_s": age_s}
-        except Exception:
-            pass
-    # Fallback: check if any job updated recently
+    """Determine worker health via shared cross-container heartbeat file, local heartbeat, or queue state."""
+    settings = get_settings()
+    candidates = [
+        ("shared_heartbeat", Path(settings.private_storage_dir) / ".worker_heartbeat"),
+        ("local_heartbeat", Path("/tmp/worker_heartbeat")),
+    ]
+    for source, hb_path in candidates:
+        if hb_path.exists():
+            try:
+                age_s = round(max(0.0, time.time() - float(hb_path.read_text(encoding="utf-8").strip())), 1)
+                return {"source": source, "healthy": age_s < 30.0, "heartbeat_age_s": age_s}
+            except Exception:
+                continue
     running = db.scalar(select(func.count(Job.case_id)).where(Job.state == "running")) or 0
     return {"source": "queue_state", "healthy": True, "heartbeat_age_s": None, "running_jobs": int(running)}
 

@@ -83,13 +83,13 @@ def _extract_json_object(text: str) -> str:
 def _build_prompt(state: HybridWorkflowState) -> str:
     from app_worker.prompt_guard import neutralize_untrusted_text, wrap_untrusted_block
 
-    facts_json = json.dumps(state["permitted_facts"], indent=2)
+    facts_json = json.dumps(state["permitted_facts"], separators=(",", ":"))
     ev_lines = "\n".join(
-        f"- {e.ref}: {neutralize_untrusted_text(e.summary, 400)}" for e in state["evidence_items"]
+        f"- {e.ref}: {neutralize_untrusted_text(e.summary, 280)}" for e in state["evidence_items"]
     )
     guide_lines = "\n".join(
-        f"- {g['guide_ref']} ({g.get('runbook_id', '')} {g.get('version', 'v1')} section {g.get('section', '')} - "
-        f"{neutralize_untrusted_text(str(g.get('heading', '')), 120)}): {neutralize_untrusted_text(str(g.get('text', '')), 420)}"
+        f"- {g['guide_ref']} ({neutralize_untrusted_text(str(g.get('heading', '')), 80)}): "
+        f"{neutralize_untrusted_text(str(g.get('text', '')), 260)}"
         for g in state["retrieved_guides"]
     )
     allowed_code = CLASS_ACTION_CODES.get(state["classification"])
@@ -126,7 +126,7 @@ def _call_ollama(prompt: str, base_url: str, model: str, timeout_s: float) -> tu
         "stream": False,
         "format": "json",
         "keep_alive": "10m",
-        "options": {"temperature": 0.1},
+        "options": {"temperature": 0.1, "num_predict": 260, "num_ctx": 1536},
     }
     t0 = time.perf_counter()
     with httpx.Client(timeout=timeout_s) as client:
