@@ -241,6 +241,7 @@ export interface MinuteBucket {
   median_latency_ms: number | null;
   anomaly_flag: boolean;
   anomaly_score: number | null;
+  anomaly_severity?: string | null;
 }
 
 export interface EvidenceItem {
@@ -275,7 +276,38 @@ export interface AnomalySummary {
   status: string;
   flagged_minutes: string[];
   method: string;
+  model_version?: string | null;
+  severity?: 'Low' | 'Medium' | 'High' | 'Critical' | null;
+  anomaly_count?: number;
+  max_anomaly_score?: number | null;
+  mean_anomaly_score?: number | null;
+  patterns?: string[];
+  explanation?: string | null;
+  recommendations?: string[];
+  severity_rules?: string | null;
   note: string;
+}
+
+export interface HistoricalComparison {
+  available: boolean;
+  sample_size: number;
+  service: string;
+  classification: string;
+  avg_prior_failure_rate_pct: number | null;
+  avg_prior_attempts: number | null;
+  avg_prior_duration_ms: number | null;
+  failure_rate_delta_pct: number | null;
+  summary: string;
+  similar_cases: {
+    case_id: string;
+    service: string;
+    classification: string;
+    failure_rate_pct: number;
+    attempts: number;
+    duration_ms: number | null;
+    severity?: string | null;
+    created_at?: string | null;
+  }[];
 }
 
 export interface VerifiedReport {
@@ -306,6 +338,7 @@ export interface VerifiedReport {
   limitations: string[];
   input_quality: InputQuality;
   anomaly_summary: AnomalySummary;
+  historical_comparison?: HistoricalComparison | null;
   ai_usage?: TokenUsage | null;
   ai_latency_ms?: number | null;
   ai_runs?: ProviderRunResult[];
@@ -358,4 +391,86 @@ export interface ApiError {
   message: string;
   request_id?: string;
   status: number;
+}
+
+export interface AnalyticsOverview {
+  total_investigations: number;
+  completed_investigations: number;
+  total_anomalies_detected: number;
+  cases_with_anomalies: number;
+  total_attempts: number;
+  total_failures: number;
+  success_rate_pct: number;
+  failure_rate_pct: number;
+  avg_investigation_duration_ms: number;
+  severity_distribution: { severity: string; count: number }[];
+  root_cause_distribution: { classification: string; count: number }[];
+  heatmap: {
+    services: string[];
+    classifications: string[];
+    rows: { service: string; counts: Record<string, number> }[];
+  };
+  filters_available: {
+    services: string[];
+    classifications: string[];
+    severities: string[];
+  };
+}
+
+export interface AnalyticsTrendPoint {
+  case_id: string;
+  service: string;
+  created_at: string;
+  label: string;
+  classification: string;
+  attempts: number;
+  failures: number;
+  error_rate_pct: number;
+  avg_latency_ms: number;
+  p95_latency_ms: number;
+  duration_ms: number;
+  anomaly_count: number;
+  severity: string;
+}
+
+export interface AnalyticsAnomalyItem {
+  id: string;
+  case_id: string;
+  service: string;
+  classification: string;
+  model_version: string | null;
+  available: boolean;
+  status: string;
+  severity: string | null;
+  anomaly_count: number;
+  max_anomaly_score: number | null;
+  mean_anomaly_score: number | null;
+  patterns: string[];
+  flagged_minutes: string[];
+  explanation: string | null;
+  recommendations: string[];
+  created_at: string | null;
+}
+
+export interface AnalyticsEvaluationResponse {
+  classification: Record<string, any> | null;
+  anomaly: Record<string, any> | null;
+  source: string;
+}
+
+export interface AnalyticsProviderPerf {
+  providers: {
+    provider: string;
+    model: string;
+    calls: number;
+    verified_calls: number;
+    fallback_calls: number;
+    fallback_rate_pct: number;
+    avg_latency_ms: number | null;
+    p95_latency_ms: number | null;
+    total_tokens: number;
+    prompt_tokens: number;
+    completion_tokens: number;
+  }[];
+  total_calls: number;
 }

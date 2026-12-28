@@ -16,6 +16,8 @@ COPY worker /app/worker
 COPY tracepilot_dual /app/tracepilot_dual
 COPY runbooks /app/runbooks
 COPY samples /app/samples
+COPY ml_models /app/ml_models
+COPY evaluation /app/evaluation
 
 RUN python /app/samples/generate_samples.py && mkdir -p /data/private_uploads /data/chroma_data
 

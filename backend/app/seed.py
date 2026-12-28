@@ -124,6 +124,100 @@ def seed_all(db=None) -> dict[str, int]:
 
         session.commit()
 
+        # Phase 4: Idempotently register persisted ML model metadata & latest real evaluation runs
+        try:
+            import json
+            from datetime import datetime, timezone
+            from .models import EvaluationRun, MLModelVersion
+
+            ml_dir = PROJECT_ROOT / "ml_models"
+            for meta_file in sorted(ml_dir.glob("iso_forest_*.meta.json")):
+                meta = json.loads(meta_file.read_text(encoding="utf-8"))
+                ver = meta["version"]
+                active_ptr = ml_dir / "active_model.json"
+                is_active = False
+                if active_ptr.exists():
+                    is_active = json.loads(active_ptr.read_text(encoding="utf-8")).get("version") == ver
+                existing_mv = session.get(MLModelVersion, ver)
+                trained_dt = datetime.fromisoformat(meta["trained_at"].replace("Z", "+00:00")).astimezone(timezone.utc)
+                if existing_mv is None:
+                    session.add(
+                        MLModelVersion(
+                            version=ver,
+                            algorithm=meta.get("algorithm", "IsolationForest"),
+                            status=meta.get("status", "active"),
+                            training_rows=int(meta.get("training_rows", 0)),
+                            feature_names_json=meta.get("feature_names", []),
+                            thresholds_json=meta.get("thresholds", {}),
+                            metrics_json=meta.get("calibration_metrics", {}),
+                            artifact_path=meta.get("artifact_path", ""),
+                            train_sha256=meta.get("train_sha256"),
+                            trained_at=trained_dt,
+                            is_active=is_active,
+                        )
+                    )
+                else:
+                    existing_mv.is_active = is_active
+
+            eval_file = PROJECT_ROOT / "evaluation" / "results.json"
+            if eval_file.exists():
+                er = json.loads(eval_file.read_text(encoding="utf-8"))
+                if session.get(EvaluationRun, "eval-cls-seed-v1") is None and er.get("confusion_matrix"):
+                    lat = er.get("latency_ms") or {}
+                    session.add(
+                        EvaluationRun(
+                            id="eval-cls-seed-v1",
+                            run_type="classification",
+                            mode=er.get("mode", "rules_only"),
+                            model_version="rules-v1.0.0",
+                            total_cases=int(er.get("total_cases", 0)),
+                            accuracy_pct=float(er.get("overall_accuracy_pct", er.get("failure_classification", {}).get("accuracy_pct", 0.0))),
+                            precision_macro=er.get("precision_macro"),
+                            recall_macro=er.get("recall_macro"),
+                            f1_macro=er.get("f1_macro"),
+                            fpr=er.get("fpr"),
+                            fnr=er.get("fnr"),
+                            citation_validity_pct=(er.get("citation_validity") or {}).get("pct"),
+                            fallback_rate_pct=er.get("ai_fallback_rate_pct", 0.0),
+                            avg_latency_ms=lat.get("avg"),
+                            p50_latency_ms=lat.get("p50"),
+                            p95_latency_ms=lat.get("p95"),
+                            confusion_matrix_json=er.get("confusion_matrix", {}),
+                            metrics_json=er,
+                        )
+                    )
+
+            anom_eval_file = PROJECT_ROOT / "evaluation" / "anomaly_results.json"
+            if anom_eval_file.exists():
+                ae = json.loads(anom_eval_file.read_text(encoding="utf-8"))
+                run_id = f"eval-anom-{ae.get('model_version', 'latest')}"
+                if session.get(EvaluationRun, run_id) is None and ae.get("confusion_matrix"):
+                    session.add(
+                        EvaluationRun(
+                            id=run_id,
+                            run_type="anomaly",
+                            mode="ml_held_out",
+                            model_version=ae.get("model_version"),
+                            total_cases=int(ae.get("total_windows", 0)),
+                            accuracy_pct=float(ae.get("accuracy_pct", 0.0)),
+                            precision_macro=ae.get("precision"),
+                            recall_macro=ae.get("recall"),
+                            f1_macro=ae.get("f1"),
+                            fpr=ae.get("fpr"),
+                            fnr=ae.get("fnr"),
+                            citation_validity_pct=None,
+                            fallback_rate_pct=0.0,
+                            avg_latency_ms=ae.get("avg_latency_per_window_ms"),
+                            p50_latency_ms=None,
+                            p95_latency_ms=None,
+                            confusion_matrix_json=ae.get("confusion_matrix", {}),
+                            metrics_json=ae,
+                        )
+                    )
+            session.commit()
+        except Exception:
+            session.rollback()
+
         # Ensure sample files exist
         samples_gen = PROJECT_ROOT / "samples" / "generate_samples.py"
         if not (Path(settings.samples_dir) / "inc_042.jsonl").exists() and samples_gen.exists():

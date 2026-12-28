@@ -68,6 +68,8 @@ class MultiAgentState(TypedDict, total=False):
     rules_actions: list[RecommendedAction]
     rules_limitations: list[str]
     input_quality_dict: dict[str, Any]
+    anomaly_summary_dict: Optional[dict[str, Any]]
+    historical_comparison_dict: Optional[dict[str, Any]]
     # Config
     ai_enabled: bool
     ollama_base_url: str
@@ -249,6 +251,38 @@ def _agent_network_analysis(state: MultiAgentState) -> MultiAgentState:
                 duration_ms=ms,
                 summary=summary,
                 output_schema="EvidenceItem(pcap_context)",
+            ),
+        ),
+    }
+
+
+def _agent_anomaly_detection(state: MultiAgentState) -> MultiAgentState:
+    """Phase 4 LangGraph node: records calibrated Isolation Forest anomaly analysis, severity, and historical delta."""
+    t0 = time.perf_counter()
+    anom = state.get("anomaly_summary_dict") or {}
+    hist = state.get("historical_comparison_dict") or {}
+    if not anom or not anom.get("available"):
+        status = "skipped"
+        summary = "Baseline unavailable; anomaly detection skipped cleanly without affecting classification."
+    else:
+        status = "completed"
+        cnt = int(anom.get("anomaly_count") or 0)
+        sev = anom.get("severity") or "Normal"
+        ver = anom.get("model_version") or "iforest"
+        pats = ", ".join(anom.get("patterns") or []) or "none"
+        h_txt = f" · History: {hist.get('sample_size', 0)} prior comparable" if hist.get("available") else ""
+        summary = f"Model={ver} · {cnt} flagged window(s) · PeakSeverity={sev} · Patterns={pats}{h_txt}"
+    ms = round((time.perf_counter() - t0) * 1000.0, 2)
+    return {
+        **state,
+        "agent_trace": _append_trace(
+            state,
+            AgentTraceStep(
+                agent="Anomaly Detection Agent",
+                status=status,
+                duration_ms=ms,
+                summary=summary,
+                output_schema="AnomalySummary",
             ),
         ),
     }
@@ -528,6 +562,7 @@ def _build_multi_agent_graph():
     g.add_node("incident_investigation", _agent_incident_investigation)
     g.add_node("log_analysis", _agent_log_analysis)
     g.add_node("network_analysis", _agent_network_analysis)
+    g.add_node("anomaly_detection", _agent_anomaly_detection)
     g.add_node("rag_retrieval", _agent_rag_retrieval)
     g.add_node("root_cause_analysis", _agent_root_cause_analysis)
     g.add_node("recommendation", _agent_recommendation)
@@ -537,7 +572,8 @@ def _build_multi_agent_graph():
     g.set_entry_point("incident_investigation")
     g.add_edge("incident_investigation", "log_analysis")
     g.add_edge("log_analysis", "network_analysis")
-    g.add_edge("network_analysis", "rag_retrieval")
+    g.add_edge("network_analysis", "anomaly_detection")
+    g.add_edge("anomaly_detection", "rag_retrieval")
     g.add_edge("rag_retrieval", "root_cause_analysis")
     g.add_edge("root_cause_analysis", "recommendation")
     g.add_edge("recommendation", "evidence_verification")
@@ -564,8 +600,10 @@ def run_multi_agent_workflow(
     input_quality_dict: dict[str, Any],
     ai_enabled: bool,
     budget_seconds: float = 20.0,
+    anomaly_summary_dict: Optional[dict[str, Any]] = None,
+    historical_comparison_dict: Optional[dict[str, Any]] = None,
 ) -> dict[str, Any]:
-    """Run all 8 LangGraph agents in a single pass per provider (zero duplicate LLM calls)."""
+    """Run all 9 LangGraph agents (Phase 3 core 8 + Phase 4 Anomaly Detection) in a single pass per provider."""
     from app.config import get_settings
 
     settings = get_settings()
@@ -584,6 +622,8 @@ def run_multi_agent_workflow(
         "rules_actions": rules_actions,
         "rules_limitations": rules_limitations,
         "input_quality_dict": input_quality_dict,
+        "anomaly_summary_dict": anomaly_summary_dict,
+        "historical_comparison_dict": historical_comparison_dict,
         "ai_enabled": ai_enabled,
         "ollama_base_url": settings.ollama_base_url,
         "ollama_model": settings.ollama_model,
@@ -603,6 +643,7 @@ def run_multi_agent_workflow(
         s = _agent_incident_investigation(initial)
         s = _agent_log_analysis(s)
         s = _agent_network_analysis(s)
+        s = _agent_anomaly_detection(s)
         s = _agent_rag_retrieval(s)
         s = _agent_root_cause_analysis(s)
         s = _agent_recommendation(s)

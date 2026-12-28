@@ -21,7 +21,7 @@ if SHARED_DIR not in sys.path:
     sys.path.insert(0, SHARED_DIR)
 
 from app.config import get_settings
-from app.routes import ai, auth, cases, health, samples
+from app.routes import ai, analytics, auth, cases, health, samples
 from app.seed import seed_all
 
 logging.basicConfig(
@@ -107,6 +107,7 @@ def create_app() -> FastAPI:
 
     app.include_router(health.router)
     app.include_router(ai.router, prefix="/api/v1")
+    app.include_router(analytics.router, prefix="/api/v1")
     app.include_router(auth.router, prefix="/api/v1")
     app.include_router(samples.router, prefix="/api/v1")
     app.include_router(cases.router, prefix="/api/v1")

@@ -66,15 +66,24 @@ def _embed_with_ollama(texts: list[str], base_url: str, model: str, timeout_s: f
         return data["embeddings"]
 
 
+_CHROMA_CLIENT_CACHE: dict[str, Any] = {}
+
+
 def _make_client(persist_dir: Path):
     import chromadb  # type: ignore
     from chromadb.config import Settings as ChromaSettings  # type: ignore
 
     persist_dir.mkdir(parents=True, exist_ok=True)
-    return chromadb.PersistentClient(
-        path=str(persist_dir),
+    key = str(persist_dir.resolve())
+    cached = _CHROMA_CLIENT_CACHE.get(key)
+    if cached is not None:
+        return cached
+    client = chromadb.PersistentClient(
+        path=key,
         settings=ChromaSettings(anonymized_telemetry=False),
     )
+    _CHROMA_CLIENT_CACHE[key] = client
+    return client
 
 
 def _get_chroma_collection(persist_dir: Path):

@@ -21,6 +21,33 @@ from app.seed import seed_all
 from app.storage import run_retention_sweep
 from app_worker.pipeline import process_claimed_job
 from app_worker.rag import index_runbooks_to_chroma
+from tracepilot_shared.ml.detector import get_default_detector
+
+HEARTBEAT_FILE = Path("/tmp/worker_heartbeat") if Path("/tmp").exists() else PROJECT_ROOT / "data" / "worker_heartbeat"
+
+
+def _warmup_ollama_async(base_url: str, model: str) -> None:
+    """Best-effort background warm-up so the first investigation avoids Ollama cold-start timeouts."""
+    def _ping():
+        try:
+            import httpx
+            httpx.post(
+                f"{base_url.rstrip('/')}/api/generate",
+                json={"model": model, "prompt": "OK", "stream": False, "keep_alive": "10m", "options": {"num_predict": 2}},
+                timeout=60.0,
+            )
+            logger.info("Ollama warm-up complete for model=%s", model)
+        except Exception as exc:
+            logger.debug("Ollama warm-up skipped (%s).", type(exc).__name__)
+    threading.Thread(target=_ping, daemon=True).start()
+
+
+def _touch_heartbeat() -> None:
+    try:
+        HEARTBEAT_FILE.parent.mkdir(parents=True, exist_ok=True)
+        HEARTBEAT_FILE.write_text(str(time.time()), encoding="utf-8")
+    except Exception:
+        pass
 
 logging.basicConfig(
     level=get_settings().log_level,
@@ -56,6 +83,10 @@ def run_worker_forever(poll_interval_s: float = 0.5) -> None:
             logger.info("Runbook Chroma index status: %s", idx_res)
         finally:
             db_init.close()
+        det = get_default_detector()
+        logger.info("ML Anomaly model status: available=%s version=%s", det.available, det.model_version)
+        if settings.ai_enabled and settings.ollama_base_url:
+            _warmup_ollama_async(settings.ollama_base_url, settings.ollama_model)
     except Exception as exc:
         logger.warning("Worker startup initialization warning: %s", type(exc).__name__)
 
@@ -70,6 +101,7 @@ def run_worker_forever(poll_interval_s: float = 0.5) -> None:
     last_sweep = time.monotonic()
 
     while not _stop_event.is_set():
+        _touch_heartbeat()
         db = SessionLocal()
         try:
             # Run retention / deletion purge sweep every 60 seconds

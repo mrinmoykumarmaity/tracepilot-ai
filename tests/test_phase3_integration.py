@@ -106,12 +106,13 @@ class TestPhase3Integration(unittest.TestCase):
                 budget_seconds=5.0,
             )
 
-        self.assertEqual(len(out["agent_trace"]), 8)
+        self.assertEqual(len(out["agent_trace"]), 9)
         agent_names = [s.agent for s in out["agent_trace"]]
         for expected in (
             "Incident Investigation Agent",
             "Log Analysis Agent",
             "Network Analysis Agent",
+            "Anomaly Detection Agent",
             "RAG Retrieval Agent",
             "Root Cause Analysis Agent",
             "Recommendation Agent",
@@ -142,11 +143,11 @@ class TestPhase3Integration(unittest.TestCase):
             if st.get("state") == "completed":
                 break
 
-        # Verify report carries 8-agent trace
+        # Verify report carries 9-agent trace (Phase 3 core 8 + Phase 4 Anomaly Detection)
         rep_resp = self.client.get(f"/api/v1/cases/{cid}/report", headers=h1)
         self.assertEqual(rep_resp.status_code, 200, rep_resp.text)
         rep = rep_resp.json()
-        self.assertEqual(len(rep["agent_trace"]), 8)
+        self.assertEqual(len(rep["agent_trace"]), 9)
 
         # Ask follow-up question -> persisted in chat_messages
         q = self.client.post(f"/api/v1/cases/{cid}/questions", json={"question": "Why was this classified as throttling?"}, headers=h1)

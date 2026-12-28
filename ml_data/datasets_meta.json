@@ -1,0 +1,34 @@
+{
+  "train_seed": 41001,
+  "calibration_seed": 42002,
+  "evaluation_seed": 43003,
+  "train_rows": 240,
+  "calibration_rows": 120,
+  "evaluation_rows": 200,
+  "features": [
+    "request_frequency_rpm",
+    "error_rate",
+    "avg_latency_ms",
+    "median_latency_ms",
+    "p95_latency_ms",
+    "status_4xx_share",
+    "status_5xx_share",
+    "status_429_share",
+    "status_401_share",
+    "status_503_share",
+    "volume_change_ratio",
+    "latency_spike_ratio",
+    "connection_failure_freq",
+    "pcap_reset_count",
+    "pcap_retransmit_count",
+    "pcap_packet_rate"
+  ],
+  "patterns": [
+    "traffic_spike",
+    "error_rate_spike",
+    "latency_spike",
+    "connection_failure_spike",
+    "unusual_api_usage"
+  ],
+  "disjoint_verified": true
+}

@@ -317,6 +317,80 @@ def render_report_pdf(report: VerifiedReport) -> bytes:
         )
         story.append(a_table)
 
+    # Phase 4: ML Anomaly Detection Summary, Severity & Vector Timeline Chart
+    anom = report.anomaly_summary
+    story.append(Paragraph("ML Anomaly Detection &amp; Statistical Analysis", h2_style))
+    sev_txt = anom.severity if anom.severity else ("Normal" if anom.available else "Baseline unavailable")
+    score_txt = f"{anom.max_anomaly_score:.4f}" if anom.max_anomaly_score is not None else "—"
+    mean_txt = f"{anom.mean_anomaly_score:.4f}" if anom.mean_anomaly_score is not None else "—"
+    anom_rows = [
+        ["Status", "Peak Severity", "Flagged Windows", "Model Version", "Min / Mean Score"],
+        [
+            _esc(anom.status),
+            _esc(sev_txt),
+            str(anom.anomaly_count or len(anom.flagged_minutes)),
+            _esc(anom.model_version or "none"),
+            f"{score_txt} / {mean_txt}",
+        ],
+    ]
+    anom_table = Table(anom_rows, colWidths=[46 * mm, 26 * mm, 26 * mm, 36 * mm, 38 * mm])
+    anom_table.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), LIGHT_BG),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("FONTSIZE", (0, 0), (-1, -1), 7.5),
+                ("GRID", (0, 0), (-1, -1), 0.4, BORDER),
+                ("TOPPADDING", (0, 0), (-1, -1), 4),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+            ]
+        )
+    )
+    story.append(anom_table)
+    if anom.explanation:
+        story.append(Paragraph(_esc(anom.explanation), body_style))
+    if anom.patterns:
+        story.append(Paragraph(f"<b>Detected Patterns:</b> {_esc(', '.join(p.replace('_', ' ') for p in anom.patterns))}", body_style))
+    if anom.recommendations:
+        story.append(Paragraph("<b>Anomaly Troubleshooting Recommendations:</b>", body_style))
+        for rec in anom.recommendations[:4]:
+            story.append(Paragraph(f"&bull; {_esc(rec)}", body_style))
+
+    # Vector Anomaly Timeline Chart (failure % per minute, anomalous minutes in crimson)
+    if report.timeline:
+        from reportlab.graphics.shapes import Drawing, Line, Rect, String
+        bars = report.timeline[:20]
+        w_pt, h_pt = 480, 92
+        drawing = Drawing(w_pt, h_pt)
+        drawing.add(Rect(0, 0, w_pt, h_pt, fillColor=colors.HexColor("#F8FAFC"), strokeColor=BORDER, strokeWidth=0.5))
+        left_pad, bottom_pad, top_pad, right_pad = 30, 18, 12, 12
+        plot_w = w_pt - left_pad - right_pad
+        plot_h = h_pt - bottom_pad - top_pad
+        drawing.add(Line(left_pad, bottom_pad, left_pad + plot_w, bottom_pad, strokeColor=colors.HexColor("#94A3B8"), strokeWidth=0.6))
+        label_color = colors.HexColor("#64748B")
+        drawing.add(String(4, bottom_pad + plot_h - 4, "100%", fontName="Helvetica", fontSize=6, fillColor=label_color))
+        drawing.add(String(12, bottom_pad, "0%", fontName="Helvetica", fontSize=6, fillColor=label_color))
+        step = plot_w / max(1, len(bars))
+        bar_w = max(6, step * 0.62)
+        for i, b in enumerate(bars):
+            frac = max(0.0, min(1.0, float(b.failure_rate_pct) / 100.0))
+            bh = max(1.5, frac * plot_h) if b.attempts > 0 else 0
+            bx = left_pad + i * step + (step - bar_w) / 2
+            fill = colors.HexColor("#DC2626") if b.anomaly_flag else colors.HexColor("#2563EB")
+            if bh > 0:
+                drawing.add(Rect(bx, bottom_pad, bar_w, bh, fillColor=fill, strokeColor=None))
+            if i % max(1, len(bars) // 10) == 0:
+                drawing.add(String(bx, 5, b.label, fontName="Helvetica", fontSize=5.5, fillColor=label_color))
+        story.append(Spacer(1, 4))
+        story.append(Paragraph("<i>Anomaly Timeline (blue = normal minute, red = flagged anomaly, height = failure rate %)</i>", subtitle_style))
+        story.append(drawing)
+
+    # Historical Incident Comparison (when prior comparable cases exist)
+    hist = report.historical_comparison
+    if hist and hist.available:
+        story.append(Paragraph("Historical Incident Comparison", h2_style))
+        story.append(Paragraph(_esc(hist.summary), body_style))
+
     # Input Quality & Limitations
     story.append(Paragraph("Input Quality &amp; Limitations", h2_style))
     iq = report.input_quality

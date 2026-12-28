@@ -70,6 +70,7 @@ def detect_timeline_anomalies(
             status=status,
             flagged_minutes=flagged,
             method="IsolationForest",
-            note="Anomaly scores are exploratory highlights isolated from the deterministic failure classifier.",
+            anomaly_count=len(flagged),
+            note="Anomaly scores are exploratory signed boundary distances (not probabilities), isolated from the deterministic failure classifier.",
         ),
     )

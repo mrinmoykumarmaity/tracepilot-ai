@@ -1,0 +1,98 @@
+{
+  "run_type": "anomaly",
+  "model_version": "iforest-v1.1.0",
+  "algorithm": "IsolationForest",
+  "decision_threshold": -0.036393,
+  "total_windows": 200,
+  "healthy_windows": 100,
+  "anomalous_windows": 100,
+  "accuracy_pct": 88.0,
+  "precision": 0.8654,
+  "recall": 0.9,
+  "f1": 0.8824,
+  "fpr": 0.14,
+  "fnr": 0.1,
+  "confusion_matrix": {
+    "labels": [
+      "healthy",
+      "anomaly"
+    ],
+    "matrix": [
+      [
+        86,
+        14
+      ],
+      [
+        10,
+        90
+      ]
+    ],
+    "tn": 86,
+    "fp": 14,
+    "fn": 10,
+    "tp": 90
+  },
+  "inference_total_ms": 129.15,
+  "avg_latency_per_window_ms": 0.6457,
+  "by_pattern": {
+    "connection_failure_spike": {
+      "total": 20,
+      "detected": 18,
+      "detection_rate_pct": 90.0,
+      "severity_counts": {
+        "Critical": 10,
+        "High": 7,
+        "Normal": 2,
+        "Medium": 1
+      }
+    },
+    "error_rate_spike": {
+      "total": 20,
+      "detected": 20,
+      "detection_rate_pct": 100.0,
+      "severity_counts": {
+        "Critical": 16,
+        "High": 4
+      }
+    },
+    "healthy": {
+      "total": 100,
+      "detected": 14,
+      "detection_rate_pct": 14.0,
+      "severity_counts": {
+        "Normal": 86,
+        "Low": 13,
+        "Medium": 1
+      }
+    },
+    "latency_spike": {
+      "total": 20,
+      "detected": 16,
+      "detection_rate_pct": 80.0,
+      "severity_counts": {
+        "High": 13,
+        "Normal": 4,
+        "Medium": 3
+      }
+    },
+    "traffic_spike": {
+      "total": 20,
+      "detected": 16,
+      "detection_rate_pct": 80.0,
+      "severity_counts": {
+        "Normal": 4,
+        "Medium": 6,
+        "High": 10
+      }
+    },
+    "unusual_api_usage": {
+      "total": 20,
+      "detected": 20,
+      "detection_rate_pct": 100.0,
+      "severity_counts": {
+        "Critical": 11,
+        "High": 9
+      }
+    }
+  }
+}

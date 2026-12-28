@@ -72,6 +72,7 @@ class MinuteBucketCount(BaseModel):
     median_latency_ms: Optional[float] = None
     anomaly_flag: bool = False
     anomaly_score: Optional[float] = None
+    anomaly_severity: Optional[str] = None
 
 
 class EvidenceItem(BaseModel):
@@ -190,7 +191,29 @@ class AnomalySummary(BaseModel):
     status: str = "Baseline unavailable"
     flagged_minutes: list[str] = Field(default_factory=list)
     method: str = "IsolationForest"
+    model_version: Optional[str] = None
+    severity: Optional[str] = None  # Low | Medium | High | Critical
+    anomaly_count: int = 0
+    max_anomaly_score: Optional[float] = None
+    mean_anomaly_score: Optional[float] = None
+    patterns: list[str] = Field(default_factory=list)
+    explanation: Optional[str] = None
+    recommendations: list[str] = Field(default_factory=list)
+    severity_rules: Optional[str] = None
     note: str = "Baseline unavailable. Anomaly highlights remain isolated from failure classification."
+
+
+class HistoricalComparison(BaseModel):
+    available: bool = False
+    sample_size: int = 0
+    service: str = ""
+    classification: str = ""
+    avg_prior_failure_rate_pct: Optional[float] = None
+    avg_prior_attempts: Optional[float] = None
+    avg_prior_duration_ms: Optional[float] = None
+    failure_rate_delta_pct: Optional[float] = None
+    summary: str = "No prior comparable incidents recorded yet."
+    similar_cases: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class VerifiedReport(BaseModel):
@@ -221,6 +244,7 @@ class VerifiedReport(BaseModel):
     limitations: list[str] = Field(default_factory=list)
     input_quality: InputQuality
     anomaly_summary: AnomalySummary = Field(default_factory=AnomalySummary)
+    historical_comparison: Optional[HistoricalComparison] = None
     ai_usage: Optional[TokenUsage] = None
     ai_latency_ms: Optional[float] = None
     ai_runs: list[ProviderRunResult] = Field(default_factory=list)

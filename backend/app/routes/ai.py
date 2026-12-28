@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import sys
+import time
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select
@@ -20,12 +21,21 @@ from app.models import ProviderMetric
 
 router = APIRouter(prefix="/ai", tags=["ai"])
 
+_STATUS_CACHE: dict[str, Any] = {"ts": 0.0, "data": None}
+_STATUS_TTL_SECONDS = 10.0
+
 
 @router.get("/status")
-def get_ai_status():
-    """Return live connectivity, configured models, latency, and ChromaDB index status (no secrets)."""
+def get_ai_status(refresh: bool = Query(default=False)):
+    """Return live connectivity, configured models, latency, and ChromaDB index status (10s TTL cache, no secrets)."""
+    now = time.monotonic()
+    if not refresh and _STATUS_CACHE["data"] is not None and (now - _STATUS_CACHE["ts"]) < _STATUS_TTL_SECONDS:
+        return _STATUS_CACHE["data"]
     from app_worker.ai_workflow import check_providers_status
-    return check_providers_status()
+    data = check_providers_status()
+    _STATUS_CACHE["ts"] = now
+    _STATUS_CACHE["data"] = data
+    return data
 
 
 @router.get("/rag/search")

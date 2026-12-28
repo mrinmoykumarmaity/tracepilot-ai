@@ -75,7 +75,7 @@ def run_e2e() -> dict:
         page.get_by_role("button", name="Try sample incident", exact=True).click()
         page.wait_for_selector("text=Primary Diagnosis", timeout=60000)
         page.wait_for_selector("text=Side-by-Side AI Provider Comparison", timeout=15000)
-        page.wait_for_selector("text=LangGraph 8-Agent Workflow", timeout=10000)
+        page.wait_for_selector("text=LangGraph Multi-Agent Workflow", timeout=10000)
         body_txt = page.locator("body").inner_text()
         assert "200" in body_txt and "150" in body_txt and "50" in body_txt and "75%" in body_txt
         assert "rate_limit" in body_txt
@@ -162,6 +162,21 @@ def run_e2e() -> dict:
         assert "auth_rejected" in up_txt
         upload_case_id = page.locator("h1").first.inner_text().strip()
         results["private_upload_ok"] = upload_case_id
+
+        # 8.5 Analytics & ML Evaluation page (desktop + mobile)
+        page.get_by_role("button", name="Analytics", exact=True).first.click()
+        page.wait_for_selector("text=Analytics & ML Evaluation", timeout=15000)
+        page.wait_for_selector("text=Classification Confusion Matrix", timeout=15000)
+        page.wait_for_selector("text=Anomaly Detection Evaluation", timeout=15000)
+        page.wait_for_timeout(1200)
+        page.screenshot(path=str(SHOTS_DIR / "06_analytics_desktop.png"), full_page=True)
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.wait_for_timeout(400)
+        a_ov = page.evaluate("() => ({scrollW: document.documentElement.scrollWidth, innerW: window.innerWidth})")
+        results["analytics_mobile_overflow_px"] = max(0, a_ov["scrollW"] - a_ov["innerW"])
+        page.screenshot(path=str(SHOTS_DIR / "07_analytics_mobile.png"), full_page=False)
+        page.set_viewport_size({"width": 1440, "height": 900})
+        results["analytics_page_ok"] = True
 
         # 9. Case History & Deletion
         page.get_by_role("button", name="Case History", exact=True).first.click()

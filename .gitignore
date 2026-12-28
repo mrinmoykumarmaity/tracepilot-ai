@@ -33,8 +33,12 @@ data/
 storage/
 private_uploads/
 chroma_data/
+*.pcap
+*.pcapng
 *.log
 logs/
+*.tmp
+*.bak
 tests/e2e/screenshots/
 
 # OS / Editor

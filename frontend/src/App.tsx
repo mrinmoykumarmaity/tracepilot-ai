@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import {
   createGuestSession,
   createSampleCase,
@@ -22,11 +22,12 @@ import { NavRail, type NavRoute } from './components/NavRail';
 import { DeleteConfirmModal } from './components/DeleteConfirmModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { WorkspacePage } from './pages/WorkspacePage';
-import { CaseHistoryPage } from './pages/CaseHistoryPage';
-import { NewInvestigationPage } from './pages/NewInvestigationPage';
-import { CaseDetailPage } from './pages/CaseDetailPage';
-import { LoginPage } from './pages/LoginPage';
-import { AISettingsPage } from './pages/AISettingsPage';
+const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage').then((m) => ({ default: m.AnalyticsPage })));
+const CaseHistoryPage = lazy(() => import('./pages/CaseHistoryPage').then((m) => ({ default: m.CaseHistoryPage })));
+const NewInvestigationPage = lazy(() => import('./pages/NewInvestigationPage').then((m) => ({ default: m.NewInvestigationPage })));
+const CaseDetailPage = lazy(() => import('./pages/CaseDetailPage').then((m) => ({ default: m.CaseDetailPage })));
+const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })));
+const AISettingsPage = lazy(() => import('./pages/AISettingsPage').then((m) => ({ default: m.AISettingsPage })));
 
 function AppInner() {
   const [route, setRoute] = useState<NavRoute>('workspace');
@@ -245,6 +246,24 @@ function AppInner() {
             />
           )}
 
+          <Suspense
+            fallback={
+              <div className="flex min-h-[240px] items-center justify-center text-sm text-slate-500">
+                Loading view...
+              </div>
+            }
+          >
+          {route === 'analytics' && (
+            <AnalyticsPage
+              session={session}
+              onOpenCase={(cid) => {
+                setActiveCaseId(cid);
+                setRoute('detail');
+              }}
+              onGoLogin={() => setRoute('login')}
+            />
+          )}
+
           {route === 'history' && (
             <CaseHistoryPage
               cases={cases}
@@ -301,6 +320,7 @@ function AppInner() {
               }}
             />
           )}
+          </Suspense>
         </div>
       </main>
 

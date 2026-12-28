@@ -243,3 +243,94 @@ class ProviderMetric(Base):
     total_tokens: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     fallback_reason: Mapped[Optional[str]] = mapped_column(String(160), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class MLModelVersion(Base):
+    """Registered ML anomaly detection model versions with thresholds and calibration metrics."""
+
+    __tablename__ = "ml_model_versions"
+
+    version: Mapped[str] = mapped_column(String(64), primary_key=True)
+    algorithm: Mapped[str] = mapped_column(String(40), nullable=False, default="IsolationForest")
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="active")
+    training_rows: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    feature_names_json: Mapped[list] = mapped_column(JSON, nullable=False)
+    thresholds_json: Mapped[dict] = mapped_column(JSON, nullable=False)
+    metrics_json: Mapped[dict] = mapped_column(JSON, nullable=False)
+    artifact_path: Mapped[str] = mapped_column(String(255), nullable=False)
+    train_sha256: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    trained_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+
+
+class AnomalyResult(Base):
+    """Incident-level ML anomaly detection outcome (isolated from deterministic classification)."""
+
+    __tablename__ = "anomaly_results"
+    __table_args__ = (
+        Index("ix_anomaly_results_case", "case_id"),
+        Index("ix_anomaly_results_severity_created", "severity", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    case_id: Mapped[str] = mapped_column(String(64), ForeignKey("cases.id", ondelete="CASCADE"), nullable=False, unique=True)
+    model_version: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    available: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    status: Mapped[str] = mapped_column(String(120), nullable=False)
+    severity: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)  # Low | Medium | High | Critical
+    anomaly_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    max_anomaly_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    mean_anomaly_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    detected_patterns_json: Mapped[list] = mapped_column(JSON, nullable=False)
+    flagged_minutes_json: Mapped[list] = mapped_column(JSON, nullable=False)
+    explanation: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    recommendations_json: Mapped[list] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class AnomalyFeature(Base):
+    """Per-minute and incident-summary engineered ML features (zero raw logs or PII)."""
+
+    __tablename__ = "anomaly_features"
+    __table_args__ = (
+        Index("ix_anomaly_features_case_minute", "case_id", "minute_label"),
+    )
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    case_id: Mapped[str] = mapped_column(String(64), ForeignKey("cases.id", ondelete="CASCADE"), nullable=False)
+    minute_label: Mapped[str] = mapped_column(String(32), nullable=False)
+    is_incident_summary: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    features_json: Mapped[dict] = mapped_column(JSON, nullable=False)
+    anomaly_flag: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    anomaly_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    severity: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class EvaluationRun(Base):
+    """Persisted classification and anomaly model benchmark evaluation runs."""
+
+    __tablename__ = "evaluation_runs"
+    __table_args__ = (
+        Index("ix_eval_runs_type_created", "run_type", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    run_type: Mapped[str] = mapped_column(String(24), nullable=False)  # classification | anomaly
+    mode: Mapped[str] = mapped_column(String(24), nullable=False)
+    model_version: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    total_cases: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    accuracy_pct: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    precision_macro: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    recall_macro: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    f1_macro: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    fpr: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    fnr: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    citation_validity_pct: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    fallback_rate_pct: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    avg_latency_ms: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    p50_latency_ms: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    p95_latency_ms: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    confusion_matrix_json: Mapped[dict] = mapped_column(JSON, nullable=False)
+    metrics_json: Mapped[dict] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

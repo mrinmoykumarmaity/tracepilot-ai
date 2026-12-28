@@ -227,7 +227,7 @@ class TestCoverageBoost(unittest.TestCase):
 
         re_resp = client.post(f"/api/v1/cases/{cid}/analyze", json={"provider": "ollama"}, headers=hdr)
         self.assertEqual(re_resp.status_code, 200)
-        self.assertEqual(len(re_resp.json()["agent_trace"]), 8)
+        self.assertEqual(len(re_resp.json()["agent_trace"]), 9)
 
 
 if __name__ == "__main__":

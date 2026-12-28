@@ -517,6 +517,65 @@ export const CaseDetailPage: React.FC<CaseDetailPageProps> = ({
         </section>
       )}
 
+      {/* Phase 4: ML Anomaly Detection & Historical Comparison Card */}
+      {report.anomaly_summary && (
+        <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-card space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-semibold text-navy">ML Anomaly Detection</span>
+              <span
+                className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                  report.anomaly_summary.severity === 'Critical'
+                    ? 'border-red-200 bg-red-50 text-red-700'
+                    : report.anomaly_summary.severity === 'High'
+                    ? 'border-orange-200 bg-orange-50 text-orange-700'
+                    : report.anomaly_summary.severity === 'Medium'
+                    ? 'border-amber-200 bg-amber-50 text-amber-700'
+                    : report.anomaly_summary.severity === 'Low'
+                    ? 'border-blue-200 bg-blue-50 text-blue-700'
+                    : 'border-slate-200 bg-slate-50 text-slate-600'
+                }`}
+              >
+                {report.anomaly_summary.severity
+                  ? `Severity: ${report.anomaly_summary.severity}`
+                  : report.anomaly_summary.available
+                  ? 'Normal'
+                  : 'Baseline unavailable'}
+              </span>
+              {report.anomaly_summary.model_version && (
+                <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600">
+                  {report.anomaly_summary.model_version}
+                </span>
+              )}
+            </div>
+            <span className="text-[11px] text-slate-500">
+              {report.anomaly_summary.status}
+              {report.anomaly_summary.max_anomaly_score !== null && report.anomaly_summary.max_anomaly_score !== undefined
+                ? ` · Min score: ${report.anomaly_summary.max_anomaly_score.toFixed(4)}`
+                : ''}
+            </span>
+          </div>
+          {report.anomaly_summary.explanation && (
+            <p className="text-xs leading-relaxed text-slate-700">{report.anomaly_summary.explanation}</p>
+          )}
+          {report.anomaly_summary.patterns && report.anomaly_summary.patterns.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {report.anomaly_summary.patterns.map((p) => (
+                <span key={p} className="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 font-mono text-[10px] font-medium text-amber-800">
+                  {p.replace(/_/g, ' ')}
+                </span>
+              ))}
+            </div>
+          )}
+          {report.historical_comparison && report.historical_comparison.available && (
+            <div className="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-xs text-slate-700">
+              <span className="font-semibold text-navy">Historical comparison: </span>
+              {report.historical_comparison.summary}
+            </div>
+          )}
+        </section>
+      )}
+
       {/* Main Side-by-Side Desktop Layout */}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
         {/* LEFT COLUMN */}
@@ -893,7 +952,7 @@ export const CaseDetailPage: React.FC<CaseDetailPageProps> = ({
           {report.agent_trace && report.agent_trace.length > 0 && (
             <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-card space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold text-navy">LangGraph 8-Agent Workflow</h2>
+                <h2 className="text-sm font-semibold text-navy">LangGraph Multi-Agent Workflow ({report.agent_trace?.length || 0} Agents)</h2>
                 {report.dual_router && (
                   <span className="rounded border border-cobalt/30 bg-cobalt-soft px-2 py-0.5 font-mono text-[10px] font-semibold text-cobalt">
                     tracepilot_dual: {report.dual_router.mode}

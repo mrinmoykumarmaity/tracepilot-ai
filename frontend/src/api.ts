@@ -2,10 +2,16 @@ import type {
   AIMetricsResponse,
   AIProviderChoice,
   AIStatusResponse,
+  AnalyticsAnomalyItem,
+  AnalyticsEvaluationResponse,
+  AnalyticsOverview,
+  AnalyticsProviderPerf,
+  AnalyticsTrendPoint,
   ApiError,
   CaseStatus,
   CaseSummary,
   EvidenceItem,
+  HistoricalComparison,
   PersistedChatMessage,
   QuestionResponse,
   RAGSearchResponse,
@@ -261,5 +267,56 @@ export async function askCaseQuestion(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ question, provider, history: history || [] }),
   });
+  return resp.json();
+}
+
+export interface AnalyticsFilters {
+  from?: string;
+  to?: string;
+  service?: string;
+  severity?: string;
+  classification?: string;
+}
+
+function buildAnalyticsQuery(filters: AnalyticsFilters): string {
+  const q = new URLSearchParams();
+  if (filters.from) q.set('from', filters.from);
+  if (filters.to) q.set('to', filters.to);
+  if (filters.service) q.set('service', filters.service);
+  if (filters.severity) q.set('severity', filters.severity);
+  if (filters.classification) q.set('classification', filters.classification);
+  const s = q.toString();
+  return s ? `?${s}` : '';
+}
+
+export async function fetchAnalyticsOverview(token: string, filters: AnalyticsFilters = {}): Promise<AnalyticsOverview> {
+  const resp = await authFetch(`/analytics/overview${buildAnalyticsQuery(filters)}`, token);
+  return resp.json();
+}
+
+export async function fetchAnalyticsTrends(token: string, filters: AnalyticsFilters = {}): Promise<{ points: AnalyticsTrendPoint[]; total: number }> {
+  const resp = await authFetch(`/analytics/trends${buildAnalyticsQuery(filters)}`, token);
+  return resp.json();
+}
+
+export async function fetchAnalyticsAnomalies(token: string, filters: AnalyticsFilters = {}, limit = 25): Promise<{ items: AnalyticsAnomalyItem[]; total: number }> {
+  const qs = buildAnalyticsQuery(filters);
+  const sep = qs ? '&' : '?';
+  const resp = await authFetch(`/analytics/anomalies${qs}${sep}limit=${limit}`, token);
+  return resp.json();
+}
+
+export async function fetchAnalyticsEvaluation(): Promise<AnalyticsEvaluationResponse> {
+  const resp = await fetch(`${API_BASE}/analytics/evaluation`);
+  return resp.json();
+}
+
+export async function fetchAnalyticsProviderPerf(token: string, scope: 'all' | 'mine' = 'all'): Promise<AnalyticsProviderPerf> {
+  const resp = await authFetch(`/analytics/provider-performance?scope=${scope}`, token);
+  return resp.json();
+}
+
+export async function fetchHistoricalComparison(token: string, caseId: string): Promise<HistoricalComparison> {
+  const resp = await authFetch(`/analytics/historical-comparison/${encodeURIComponent(caseId)}`, token);
   return resp.json();
 }

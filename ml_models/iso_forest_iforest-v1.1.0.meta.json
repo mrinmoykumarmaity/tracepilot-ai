@@ -1,0 +1,50 @@
+{
+  "version": "iforest-v1.1.0",
+  "algorithm": "IsolationForest",
+  "status": "active",
+  "training_rows": 240,
+  "calibration_rows": 120,
+  "feature_names": [
+    "request_frequency_rpm",
+    "error_rate",
+    "avg_latency_ms",
+    "median_latency_ms",
+    "p95_latency_ms",
+    "status_4xx_share",
+    "status_5xx_share",
+    "status_429_share",
+    "status_401_share",
+    "status_503_share",
+    "volume_change_ratio",
+    "latency_spike_ratio",
+    "connection_failure_freq",
+    "pcap_reset_count",
+    "pcap_retransmit_count",
+    "pcap_packet_rate"
+  ],
+  "thresholds": {
+    "decision_threshold": -0.036393,
+    "train_score_p05": -0.034939,
+    "train_score_median": 0.007762,
+    "margin_medium": 0.04,
+    "margin_high": 0.1,
+    "margin_critical": 0.16
+  },
+  "calibration_metrics": {
+    "tp": 47,
+    "tn": 56,
+    "fp": 4,
+    "fn": 13,
+    "accuracy": 0.8583,
+    "precision": 0.9216,
+    "recall": 0.7833,
+    "f1": 0.8468,
+    "fpr": 0.0667,
+    "fnr": 0.2167
+  },
+  "random_state": 42,
+  "n_estimators": 200,
+  "train_sha256": "e70a98d9bb55751a0c43abe2b16a58d49fd329c7c3f83e9432d7e726026432b3",
+  "artifact_path": "iso_forest_iforest-v1.1.0.joblib",
+  "trained_at": "2026-12-28T20:15:38Z"
+}

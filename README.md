@@ -174,7 +174,22 @@ Invoke-WebRequest -Uri "http://127.0.0.1:8000/api/v1/cases/$($case.id)/report" `
 
 ---
 
+## Phase 4 — ML Anomaly Detection, Analytics & Optimisations
+
+- **ML Anomaly Detection** (`shared/tracepilot_shared/ml/`): Pandas + NumPy 16-feature pipeline, `StandardScaler` + `IsolationForest` (`iforest-v1.1.0`), calibrated on disjoint healthy baseline & calibration datasets (`ml_data/`). Held-out 200-window benchmark: **88.0% accuracy, 0.8654 precision, 0.9000 recall, 0.8824 F1, 0.14 FPR** (`0.646 ms/window`). Strictly isolated from deterministic root-cause classification.
+- **LangGraph 9-Node Workflow**: Adds `Anomaly Detection Agent` alongside all 8 Phase 3 agents with zero duplicate LLM calls.
+- **Analytics Dashboard** (`frontend/src/pages/AnalyticsPage.tsx`): Live MySQL/API-backed KPIs, Area/Line/Bar/Donut charts, Heatmap, Anomaly Detection Log, Evaluation cards, and 10×10 Confusion Matrix with date/service/severity/classification filters.
+- **Database Migration `0003_phase4_ml_analytics`**: Adds `ml_model_versions`, `anomaly_results`, `anomaly_features`, and `evaluation_runs` (MySQL 8.4 + SQLite).
+- **Enhanced PDF Reports**: Includes Anomaly Summary, Peak Severity, Model Version, Vector Anomaly Timeline Chart, Historical Comparison, and Recommendations.
+- **Performance Optimisations**: Route code-splitting (`index.js` reduced **66.9%**: `736.47 kB` → `243.98 kB` raw / `75.02 kB` gzip), 10s TTL cache on `/api/v1/ai/status`, ChromaDB client cache, ML model singleton cache, Ollama startup warm-up, and worker heartbeat Docker healthcheck.
+- **Tests & Coverage**: **65 / 65 passed** (`14` `tracepilot_dual` + `51` `tests/`), **86% code coverage**, Playwright desktop & mobile E2E passed (`0 px` overflow, `[]` console errors).
+
+---
+
 ## Additional Docs
+- [PHASE_4_PLAN.md](PHASE_4_PLAN.md) · [PHASE_4_STATUS.md](PHASE_4_STATUS.md) · [FINAL_PHASE_4_REPORT.md](FINAL_PHASE_4_REPORT.md)
+- [ML_ARCHITECTURE.md](ML_ARCHITECTURE.md) · [DATASET_DOCUMENTATION.md](DATASET_DOCUMENTATION.md) · [MODEL_EVALUATION.md](MODEL_EVALUATION.md) · [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)
+- [FINAL_PHASE_3_REPORT.md](FINAL_PHASE_3_REPORT.md)
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Boundaries, Mermaid diagram, database schema, API reference
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Sample-only public deployment guide & rollback plan
 - [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) — 3-minute recruiter walkthrough script
