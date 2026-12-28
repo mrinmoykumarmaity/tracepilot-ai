@@ -195,11 +195,112 @@ def generate_ambiguous_sample() -> None:
     _write_jsonl(DATA_DIR / "sample_ambiguous.jsonl", records)
 
 
+def generate_server_503_sample() -> None:
+    """Synthetic server-error incident: 42 HTTP 503 + 8 HTTP 200 (84% -> upstream_503)."""
+    start = datetime(2026, 12, 28, 13, 0, 0, tzinfo=timezone.utc)
+    records: list[dict] = []
+    idx = 0
+    for m in range(5):
+        for pos in range(10):
+            idx += 1
+            is_fail = idx > 8
+            records.append({
+                "ts": (start + timedelta(minutes=m, seconds=pos * 5)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "service": "payment-gateway",
+                "attempt_id": f"s503-{idx:03d}",
+                "status": 503 if is_fail else 200,
+                "dependency": "ledger-service",
+                "latency_ms": (680 + (idx % 190)) if is_fail else (140 + (idx % 30)),
+                "peer": "ledger.internal",
+                "method": "POST",
+                "path": "/v1/charges",
+            })
+    _write_jsonl(DATA_DIR / "sample_server_503.jsonl", records)
+
+
+def generate_auth_401_sample() -> None:
+    """Synthetic auth rejection incident: 34 HTTP 401 + 6 HTTP 200 (85% -> auth_rejected)."""
+    start = datetime(2026, 12, 28, 14, 0, 0, tzinfo=timezone.utc)
+    records: list[dict] = []
+    idx = 0
+    for m in range(4):
+        for pos in range(10):
+            idx += 1
+            is_fail = idx > 6
+            records.append({
+                "ts": (start + timedelta(minutes=m, seconds=pos * 5)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "service": "auth-proxy",
+                "attempt_id": f"s401-{idx:03d}",
+                "status": 401 if is_fail else 200,
+                "latency_ms": 48 + (idx % 20),
+                "peer": "idp.internal",
+                "method": "GET",
+                "path": "/v1/session/verify",
+            })
+    _write_jsonl(DATA_DIR / "sample_auth_401.jsonl", records)
+
+
+def generate_dns_sample() -> None:
+    """Synthetic DNS failure incident: 32 DNS_NXDOMAIN + 8 HTTP 200 (80% -> dns_name_error)."""
+    start = datetime(2026, 12, 28, 15, 0, 0, tzinfo=timezone.utc)
+    records: list[dict] = []
+    idx = 0
+    for m in range(4):
+        for pos in range(10):
+            idx += 1
+            is_fail = idx > 8
+            rec: dict = {
+                "ts": (start + timedelta(minutes=m, seconds=pos * 5)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "service": "search-api",
+                "attempt_id": f"sdns-{idx:03d}",
+                "latency_ms": (90 + (idx % 35)) if is_fail else (120 + (idx % 30)),
+                "peer": "search-index.internal",
+                "method": "POST",
+                "path": "/v1/query",
+            }
+            if is_fail:
+                rec["error_code"] = "DNS_NXDOMAIN"
+            else:
+                rec["status"] = 200
+            records.append(rec)
+    _write_jsonl(DATA_DIR / "sample_dns_nxdomain.jsonl", records)
+
+
+def generate_timeout_sample() -> None:
+    """Synthetic high-latency / timeout incident: 32 TIMEOUT (4.5-6.5s) + 8 HTTP 200 (80% -> request_timeout)."""
+    start = datetime(2026, 12, 28, 16, 0, 0, tzinfo=timezone.utc)
+    records: list[dict] = []
+    idx = 0
+    for m in range(4):
+        for pos in range(10):
+            idx += 1
+            is_fail = idx > 8
+            rec: dict = {
+                "ts": (start + timedelta(minutes=m, seconds=pos * 5)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "service": "checkout-bot",
+                "attempt_id": f"sto-{idx:03d}",
+                "latency_ms": (4600 + (idx % 18) * 105) if is_fail else (220 + (idx % 45)),
+                "peer": "shipping.internal",
+                "method": "POST",
+                "path": "/v1/quotes",
+            }
+            if is_fail:
+                rec["error_code"] = "TIMEOUT"
+            else:
+                rec["status"] = 200
+            records.append(rec)
+    _write_jsonl(DATA_DIR / "sample_timeout.jsonl", records)
+
+
 def generate_all() -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     generate_inc_042()
     generate_healthy_sample()
     generate_ambiguous_sample()
+    generate_server_503_sample()
+    generate_auth_401_sample()
+    generate_dns_sample()
+    generate_timeout_sample()
     print(f"Generated synthetic samples in {DATA_DIR}")
 
 

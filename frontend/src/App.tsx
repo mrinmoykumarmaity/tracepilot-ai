@@ -18,10 +18,12 @@ import type {
   SessionInfo,
 } from './types';
 import { generateIdempotencyKey } from './utils/format';
+import { applyTheme, getStoredTheme, type ThemeMode } from './utils/theme';
 import { NavRail, type NavRoute } from './components/NavRail';
 import { DeleteConfirmModal } from './components/DeleteConfirmModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { WorkspacePage } from './pages/WorkspacePage';
+import { LandingPage } from './pages/LandingPage';
+const WorkspacePage = lazy(() => import('./pages/WorkspacePage').then((m) => ({ default: m.WorkspacePage })));
 const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage').then((m) => ({ default: m.AnalyticsPage })));
 const CaseHistoryPage = lazy(() => import('./pages/CaseHistoryPage').then((m) => ({ default: m.CaseHistoryPage })));
 const NewInvestigationPage = lazy(() => import('./pages/NewInvestigationPage').then((m) => ({ default: m.NewInvestigationPage })));
@@ -31,8 +33,16 @@ const AISettingsPage = lazy(() => import('./pages/AISettingsPage').then((m) => (
 const SystemHealthPage = lazy(() => import('./pages/SystemHealthPage').then((m) => ({ default: m.SystemHealthPage })));
 
 function AppInner() {
-  const [route, setRoute] = useState<NavRoute>('workspace');
+  const [theme, setTheme] = useState<ThemeMode>(() => getStoredTheme());
   const [session, setSession] = useState<SessionInfo | null>(() => getStoredSession());
+  const [route, setRoute] = useState<NavRoute>(() => {
+    if (typeof window !== 'undefined') {
+      const view = new URLSearchParams(window.location.search).get('view');
+      if (view === 'workspace') return 'workspace';
+      if (view === 'landing') return 'landing';
+    }
+    return getStoredSession() ? 'workspace' : 'landing';
+  });
   const [uploadMode, setUploadMode] = useState<string>('private');
   const [samples, setSamples] = useState<SampleItem[]>([]);
   const [aiStatus, setAiStatus] = useState<AIStatusResponse | null>(null);
@@ -46,6 +56,14 @@ function AppInner() {
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
 
   const refreshAIStatus = useCallback(async () => {
     setAiStatusLoading(true);
@@ -211,8 +229,21 @@ function AppInner() {
     setSession(null);
     setCases([]);
     setActiveCaseId(null);
-    setRoute('workspace');
+    setRoute('landing');
   };
+
+  if (route === 'landing') {
+    return (
+      <LandingPage
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        launchingDemo={launchingSampleId === 'INC-042'}
+        onTryLiveDemo={() => handleTrySample('INC-042', true, 'ollama')}
+        onOpenWorkspace={() => setRoute('workspace')}
+        onOpenLogin={() => setRoute('login')}
+      />
+    );
+  }
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row bg-surface text-navy">
@@ -222,31 +253,12 @@ function AppInner() {
         session={session}
         onLogout={handleLogout}
         uploadMode={uploadMode}
+        theme={theme}
+        onToggleTheme={toggleTheme}
       />
 
       <main className="flex-1 min-w-0 px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
         <div className="mx-auto max-w-[1440px]">
-          {route === 'workspace' && (
-            <WorkspacePage
-              samples={samples}
-              recentCases={cases.slice(0, 6)}
-              launchingSampleId={launchingSampleId}
-              aiStatus={aiStatus}
-              aiStatusLoading={aiStatusLoading}
-              onRefreshAIStatus={refreshAIStatus}
-              aiProvider={aiProvider}
-              onChangeAIProvider={setAiProvider}
-              onTrySample={(sid) => handleTrySample(sid, true)}
-              onNewInvestigation={() => setRoute('new')}
-              onOpenCase={(cid) => {
-                setActiveCaseId(cid);
-                setRoute('detail');
-              }}
-              onViewHistory={() => setRoute('history')}
-              error={workspaceError}
-            />
-          )}
-
           <Suspense
             fallback={
               <div className="flex min-h-[240px] items-center justify-center text-sm text-slate-500">
@@ -254,84 +266,106 @@ function AppInner() {
               </div>
             }
           >
-          {route === 'analytics' && (
-            <AnalyticsPage
-              session={session}
-              onOpenCase={(cid) => {
-                setActiveCaseId(cid);
-                setRoute('detail');
-              }}
-              onGoLogin={() => setRoute('login')}
-            />
-          )}
+            {route === 'workspace' && (
+              <WorkspacePage
+                samples={samples}
+                recentCases={cases.slice(0, 6)}
+                session={session}
+                launchingSampleId={launchingSampleId}
+                aiStatus={aiStatus}
+                aiStatusLoading={aiStatusLoading}
+                onRefreshAIStatus={refreshAIStatus}
+                aiProvider={aiProvider}
+                onChangeAIProvider={setAiProvider}
+                onTrySample={(sid) => handleTrySample(sid, true)}
+                onNewInvestigation={() => setRoute('new')}
+                onOpenCase={(cid) => {
+                  setActiveCaseId(cid);
+                  setRoute('detail');
+                }}
+                onViewHistory={() => setRoute('history')}
+                error={workspaceError}
+              />
+            )}
 
-          {route === 'history' && (
-            <CaseHistoryPage
-              cases={cases}
-              loading={historyLoading}
-              hasMore={nextCursor !== null}
-              onRefresh={(from, to) => refreshCases(undefined, from, to)}
-              onLoadMore={handleLoadMore}
-              onOpenCase={(cid) => {
-                setActiveCaseId(cid);
-                setRoute('detail');
-              }}
-              onDeleteCase={(cid) => setDeleteTarget(cid)}
-            />
-          )}
+            {route === 'analytics' && (
+              <AnalyticsPage
+                session={session}
+                onOpenCase={(cid) => {
+                  setActiveCaseId(cid);
+                  setRoute('detail');
+                }}
+                onGoLogin={() => setRoute('login')}
+              />
+            )}
 
-          {route === 'new' && (
-            <NewInvestigationPage
-              session={session}
-              uploadMode={uploadMode}
-              samples={samples}
-              aiProvider={aiProvider}
-              onChangeAIProvider={setAiProvider}
-              onSubmitUpload={handleSubmitUpload}
-              onLaunchSample={(sid, pcap, prov) => handleTrySample(sid, pcap, prov)}
-              onGoLogin={() => setRoute('login')}
-            />
-          )}
+            {route === 'history' && (
+              <CaseHistoryPage
+                cases={cases}
+                loading={historyLoading}
+                hasMore={nextCursor !== null}
+                onRefresh={(from, to) => refreshCases(undefined, from, to)}
+                onLoadMore={handleLoadMore}
+                onOpenCase={(cid) => {
+                  setActiveCaseId(cid);
+                  setRoute('detail');
+                }}
+                onDeleteCase={(cid) => setDeleteTarget(cid)}
+              />
+            )}
 
-          {route === 'detail' && activeCaseId && session && (
-            <CaseDetailPage
-              token={session.access_token}
-              caseId={activeCaseId}
-              onBack={() => {
-                refreshCases(session.access_token);
-                setRoute('workspace');
-              }}
-              onRequestDelete={(cid) => setDeleteTarget(cid)}
-            />
-          )}
+            {route === 'new' && (
+              <NewInvestigationPage
+                session={session}
+                uploadMode={uploadMode}
+                samples={samples}
+                aiProvider={aiProvider}
+                onChangeAIProvider={setAiProvider}
+                onSubmitUpload={handleSubmitUpload}
+                onLaunchSample={(sid, pcap, prov) => handleTrySample(sid, pcap, prov)}
+                onGoLogin={() => setRoute('login')}
+              />
+            )}
 
-          {route === 'settings' && (
-            <AISettingsPage
-              status={aiStatus}
-              statusLoading={aiStatusLoading}
-              onRefreshStatus={refreshAIStatus}
-            />
-          )}
+            {route === 'detail' && activeCaseId && session && (
+              <CaseDetailPage
+                token={session.access_token}
+                caseId={activeCaseId}
+                onBack={() => {
+                  refreshCases(session.access_token);
+                  setRoute('workspace');
+                }}
+                onRequestDelete={(cid) => setDeleteTarget(cid)}
+              />
+            )}
 
-          {route === 'system-health' && (
-            <SystemHealthPage
-              session={session}
-              onGoLogin={() => setRoute('login')}
-              onOpenCase={(cid) => {
-                setActiveCaseId(cid);
-                setRoute('detail');
-              }}
-            />
-          )}
+            {route === 'settings' && (
+              <AISettingsPage
+                status={aiStatus}
+                statusLoading={aiStatusLoading}
+                onRefreshStatus={refreshAIStatus}
+              />
+            )}
 
-          {route === 'login' && (
-            <LoginPage
-              onAuthenticated={(info) => {
-                setSession(info);
-                setRoute('workspace');
-              }}
-            />
-          )}
+            {route === 'system-health' && (
+              <SystemHealthPage
+                session={session}
+                onGoLogin={() => setRoute('login')}
+                onOpenCase={(cid) => {
+                  setActiveCaseId(cid);
+                  setRoute('detail');
+                }}
+              />
+            )}
+
+            {route === 'login' && (
+              <LoginPage
+                onAuthenticated={(info) => {
+                  setSession(info);
+                  setRoute('workspace');
+                }}
+              />
+            )}
           </Suspense>
         </div>
       </main>

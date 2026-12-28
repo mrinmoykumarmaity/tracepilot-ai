@@ -68,7 +68,7 @@ class TestExtraCoverage(unittest.TestCase):
         self.assertEqual(self.client.get("/ready").status_code, 200)
         samples_resp = self.client.get("/api/v1/samples")
         self.assertEqual(samples_resp.status_code, 200)
-        self.assertEqual(len(samples_resp.json()["samples"]), 3)
+        self.assertEqual(len(samples_resp.json()["samples"]), 7)
 
         # Login as Alice and test private upload + invalid PCAP-only rejection + list_cases
         login = self.client.post("/api/v1/sessions", json={"mode": "login", "login": "alice@tracepilot.demo", "password": "TracePilot!Alice2026"})

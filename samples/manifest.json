@@ -35,6 +35,54 @@
       "pcap_file": null,
       "synthetic": true,
       "tags": ["synthetic", "inconclusive", "mixed-signals"]
+    },
+    {
+      "sample_id": "SAMPLE-SERVER-503",
+      "title": "Upstream Service Unavailable · Payment Gateway",
+      "description": "Synthetic 5-minute incident with 42 HTTP 503 responses out of 50 attempts (84% failure rate) against ledger-service.",
+      "service": "payment-gateway",
+      "window_start": "2026-12-28T13:00:00Z",
+      "window_end": "2026-12-28T13:05:00Z",
+      "log_file": "sample_server_503.jsonl",
+      "pcap_file": null,
+      "synthetic": true,
+      "tags": ["synthetic", "upstream-503", "server-errors"]
+    },
+    {
+      "sample_id": "SAMPLE-AUTH-401",
+      "title": "Authentication Rejection · Auth Proxy",
+      "description": "Synthetic 4-minute incident with 34 HTTP 401 rejections out of 40 attempts (85% failure rate) following credential rotation.",
+      "service": "auth-proxy",
+      "window_start": "2026-12-28T14:00:00Z",
+      "window_end": "2026-12-28T14:04:00Z",
+      "log_file": "sample_auth_401.jsonl",
+      "pcap_file": null,
+      "synthetic": true,
+      "tags": ["synthetic", "auth-401", "credentials"]
+    },
+    {
+      "sample_id": "SAMPLE-DNS-NXDOMAIN",
+      "title": "DNS Name Error · Search API",
+      "description": "Synthetic 4-minute incident with 32 DNS_NXDOMAIN errors out of 40 attempts (80% failure rate) resolving search-index.internal.",
+      "service": "search-api",
+      "window_start": "2026-12-28T15:00:00Z",
+      "window_end": "2026-12-28T15:04:00Z",
+      "log_file": "sample_dns_nxdomain.jsonl",
+      "pcap_file": null,
+      "synthetic": true,
+      "tags": ["synthetic", "dns-nxdomain", "networking"]
+    },
+    {
+      "sample_id": "SAMPLE-TIMEOUT",
+      "title": "High Latency & Timeout · Checkout Bot",
+      "description": "Synthetic 4-minute incident with 32 TIMEOUT errors (4.6–6.4s latency) out of 40 attempts against shipping.internal.",
+      "service": "checkout-bot",
+      "window_start": "2026-12-28T16:00:00Z",
+      "window_end": "2026-12-28T16:04:00Z",
+      "log_file": "sample_timeout.jsonl",
+      "pcap_file": null,
+      "synthetic": true,
+      "tags": ["synthetic", "timeout", "high-latency"]
     }
   ]
 }

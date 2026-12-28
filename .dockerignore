@@ -27,3 +27,4 @@ logs
 frontend/node_modules
 frontend/dist
 tests/e2e/screenshots
+tests/e2e/screenshots_phase6a

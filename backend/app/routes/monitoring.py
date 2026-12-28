@@ -6,7 +6,7 @@ import shutil
 import time
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -64,7 +64,19 @@ def system_health(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Authenticated System Health dashboard payload backed strictly by live metrics (zero secrets)."""
+    """Authenticated System Health dashboard payload backed strictly by live metrics (zero secrets).
+
+    Guest/demo sessions are blocked from accessing operational/administrative metrics.
+    """
+    if user.role == "guest":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "error_code": "DEMO_ADMIN_RESTRICTED",
+                "message": "Operational system health metrics are restricted to signed-in workspace accounts.",
+                "request_id": getattr(request.state, "request_id", "unknown"),
+            },
+        )
     from app_worker.ai_workflow import check_providers_status
     from app_worker.rag import get_chroma_status
     from tracepilot_shared.ml.detector import get_default_detector

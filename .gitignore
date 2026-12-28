@@ -40,6 +40,7 @@ logs/
 *.tmp
 *.bak
 tests/e2e/screenshots/
+tests/e2e/screenshots_phase6a/
 
 # OS / Editor
 .DS_Store

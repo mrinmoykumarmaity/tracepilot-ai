@@ -1,6 +1,9 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  Activity,
+  AlertTriangle,
   ArrowRight,
+  Clock,
   FileSearch,
   Loader2,
   Play,
@@ -8,7 +11,15 @@ import {
   ShieldAlert,
   Sparkles,
 } from 'lucide-react';
-import type { AIProviderChoice, AIStatusResponse, CaseSummary, SampleItem } from '../types';
+import { fetchAnalyticsOverview } from '../api';
+import type {
+  AIProviderChoice,
+  AIStatusResponse,
+  AnalyticsOverview,
+  CaseSummary,
+  SampleItem,
+  SessionInfo,
+} from '../types';
 import { formatPercent, formatUtcRange } from '../utils/format';
 import { ClassificationBadge, JobStateBadge } from '../components/StatusBadge';
 import { AIStatusBar } from '../components/AIStatusBar';
@@ -17,6 +28,7 @@ import { ProviderSelect } from '../components/ProviderSelect';
 interface WorkspacePageProps {
   samples: SampleItem[];
   recentCases: CaseSummary[];
+  session: SessionInfo | null;
   launchingSampleId: string | null;
   aiStatus: AIStatusResponse | null;
   aiStatusLoading: boolean;
@@ -33,6 +45,7 @@ interface WorkspacePageProps {
 export const WorkspacePage: React.FC<WorkspacePageProps> = ({
   samples,
   recentCases,
+  session,
   launchingSampleId,
   aiStatus,
   aiStatusLoading,
@@ -45,6 +58,34 @@ export const WorkspacePage: React.FC<WorkspacePageProps> = ({
   onViewHistory,
   error,
 }) => {
+  const [overview, setOverview] = useState<AnalyticsOverview | null>(null);
+  const [overviewLoading, setOverviewLoading] = useState(false);
+
+  useEffect(() => {
+    if (!session?.access_token) {
+      setOverview(null);
+      return;
+    }
+    let cancelled = false;
+    setOverviewLoading(true);
+    fetchAnalyticsOverview(session.access_token)
+      .then((res) => {
+        if (!cancelled) setOverview(res);
+      })
+      .catch(() => {
+        if (!cancelled) setOverview(null);
+      })
+      .finally(() => {
+        if (!cancelled) setOverviewLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [session?.access_token, recentCases.length]);
+
+  const criticalCount =
+    overview?.severity_distribution.find((s) => s.severity === 'Critical')?.count ?? 0;
+
   return (
     <div className="animate-fade-in space-y-5">
       {/* Live Hybrid AI Provider Connectivity Bar */}
@@ -53,6 +94,52 @@ export const WorkspacePage: React.FC<WorkspacePageProps> = ({
         loading={aiStatusLoading}
         onRefresh={onRefreshAIStatus}
       />
+
+      {/* Real Database-Backed KPI Overview Row */}
+      <section aria-label="Investigation metrics" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          {
+            label: 'Total Investigations',
+            value: overview ? String(overview.total_investigations) : overviewLoading ? '…' : '—',
+            sub: session ? `${overview?.completed_investigations ?? 0} completed` : 'Start a sample to populate',
+            icon: <FileSearch className="h-4 w-4 text-cobalt" />,
+          },
+          {
+            label: 'Detected Anomalies',
+            value: overview ? String(overview.total_anomalies_detected) : overviewLoading ? '…' : '—',
+            sub: overview ? `${overview.cases_with_anomalies} affected case(s)` : 'Isolation Forest v1.2.0',
+            icon: <Activity className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />,
+          },
+          {
+            label: 'Critical Incidents',
+            value: overview ? String(criticalCount) : overviewLoading ? '…' : '—',
+            sub: overview ? `${overview.failure_rate_pct.toFixed(1)}% window failure rate` : 'Peak severity tracking',
+            icon: <AlertTriangle className="h-4 w-4 text-rose-600 dark:text-rose-400" />,
+          },
+          {
+            label: 'Avg Investigation Time',
+            value:
+              overview && overview.avg_investigation_duration_ms > 0
+                ? `${(overview.avg_investigation_duration_ms / 1000).toFixed(1)}s`
+                : overviewLoading
+                  ? '…'
+                  : '—',
+            sub: 'Real completed job timings',
+            icon: <Clock className="h-4 w-4 text-teal-600 dark:text-teal-400" />,
+          },
+        ].map((kpi) => (
+          <div key={kpi.label} className="rounded-xl border border-slate-200 bg-white p-4 shadow-card">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-slate-500">{kpi.label}</span>
+              {kpi.icon}
+            </div>
+            <div className="mt-2 font-mono text-2xl font-bold text-navy tabular-nums">
+              {kpi.value}
+            </div>
+            <div className="mt-0.5 text-[11px] text-slate-500">{kpi.sub}</div>
+          </div>
+        ))}
+      </section>
 
       {/* Hero Workspace Banner */}
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card lg:p-8">
@@ -78,7 +165,13 @@ export const WorkspacePage: React.FC<WorkspacePageProps> = ({
               id="workspace-provider-select"
               value={aiProvider}
               onChange={onChangeAIProvider}
+              privateOnly={session?.role === 'guest'}
             />
+            {session?.role === 'guest' && (
+              <p className="text-[11px] text-amber-800">
+                Demo guest mode uses deterministic rules-only fallback (no paid API calls).
+              </p>
+            )}
             <button
               type="button"
               disabled={launchingSampleId !== null}
@@ -114,16 +207,31 @@ export const WorkspacePage: React.FC<WorkspacePageProps> = ({
         )}
       </section>
 
+      {/* Severity Distribution Bar (only when real overview data exists) */}
+      {overview && overview.severity_distribution.some((s) => s.count > 0) && (
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-card">
+          <h2 className="text-sm font-semibold text-navy mb-3">Incident Severity Distribution</h2>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+            {overview.severity_distribution.map((row) => (
+              <div key={row.severity} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5">
+                <div className="text-[11px] font-medium text-slate-500">{row.severity}</div>
+                <div className="mt-1 font-mono text-lg font-bold text-navy tabular-nums">{row.count}</div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Curated Synthetic Sample Cases */}
       <section className="space-y-3">
         <div>
-          <h2 className="text-base font-semibold text-navy">Curated Sample Incidents</h2>
+          <h2 className="text-base font-semibold text-navy">Curated Synthetic Scenarios</h2>
           <p className="text-xs text-slate-500">
-            Synthetic datasets processed end-to-end by the live worker queue using your selected AI provider mode.
+            Reproducible synthetic datasets processed end-to-end by the live worker queue — no API key or private logs required.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {samples.map((s) => {
             const busy = launchingSampleId === s.sample_id;
             return (
@@ -165,7 +273,7 @@ export const WorkspacePage: React.FC<WorkspacePageProps> = ({
                     </>
                   ) : (
                     <>
-                      Run {s.sample_id} ({aiProvider})
+                      Run {s.sample_id} ({session?.role === 'guest' ? 'rules' : aiProvider})
                       <ArrowRight className="h-3.5 w-3.5" />
                     </>
                   )}
@@ -198,7 +306,7 @@ export const WorkspacePage: React.FC<WorkspacePageProps> = ({
           <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-6 py-10 text-center">
             <p className="text-sm font-medium text-navy">No investigations yet in this session</p>
             <p className="mt-1 text-xs text-slate-500">
-              Click <strong>Try sample incident</strong> above to generate INC-042 without registering.
+              Click <strong>Try sample incident</strong> above to generate INC-042 without registering, or upload a private JSONL log.
             </p>
           </div>
         ) : (
@@ -223,11 +331,15 @@ export const WorkspacePage: React.FC<WorkspacePageProps> = ({
                   >
                     <td className="py-3 pr-4 font-mono text-xs font-semibold text-cobalt">
                       {c.id}
-                      {c.is_sample && (
-                        <span className="ml-2 rounded bg-amber-50 px-1.5 py-0.5 font-sans text-[10px] font-medium text-amber-800">
-                          sample
-                        </span>
-                      )}
+                      <span
+                        className={`ml-2 rounded px-1.5 py-0.5 font-sans text-[10px] font-medium ${
+                          c.is_sample
+                            ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                            : 'bg-teal-50 text-teal-800 border border-teal-200'
+                        }`}
+                      >
+                        {c.is_sample ? 'synthetic' : 'private'}
+                      </span>
                     </td>
                     <td className="py-3 pr-4 font-mono text-xs text-slate-700">{c.service}</td>
                     <td className="py-3 pr-4">

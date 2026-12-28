@@ -283,6 +283,12 @@ export const SystemHealthPage: React.FC<SystemHealthPageProps> = ({
                   <div className="text-xs text-slate-500">
                     {data.disk.used_gb?.toFixed(2)} GB used of {data.disk.total_gb?.toFixed(2)} GB ({data.disk.used_pct}%)
                   </div>
+                  {data.disk.scope && (
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-500">
+                      <span className="font-mono font-semibold text-slate-600">{data.disk.scope}</span>
+                      {data.disk.note ? ` — ${data.disk.note}` : ''}
+                    </div>
+                  )}
                 </>
               ) : (
                 <div className="text-xs text-slate-500">Disk metrics unavailable.</div>

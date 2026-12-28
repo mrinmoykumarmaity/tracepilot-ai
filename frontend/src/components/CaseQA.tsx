@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { MessageSquare, Send, AlertCircle, Loader2, Clock, Hash } from 'lucide-react';
+import { MessageSquare, Send, AlertCircle, Loader2, Clock, Hash, Copy, Check } from 'lucide-react';
 import { askCaseQuestion, fetchCaseMessages } from '../api';
 import type { AIProviderChoice, QuestionResponse } from '../types';
 import { ProviderSelect } from './ProviderSelect';
@@ -9,6 +9,69 @@ interface CaseQAProps {
   caseId: string;
   isSample: boolean;
   onSelectEvidenceRef: (ref: string) => void;
+}
+
+/** Pure React XSS-safe Markdown subset renderer (supports **bold**, `code`, bullet lists, newlines). */
+function renderInlineMarkdown(text: string): React.ReactNode[] {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={i} className="font-semibold text-navy">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+      return (
+        <code
+          key={i}
+          className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[11px] text-cobalt"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return <React.Fragment key={i}>{part}</React.Fragment>;
+  });
+}
+
+function SafeMarkdown({ content }: { content: string }) {
+  const lines = content.split(/\r?\n/);
+  const blocks: React.ReactNode[] = [];
+  let listItems: string[] = [];
+
+  const flushList = (keyBase: number) => {
+    if (listItems.length > 0) {
+      blocks.push(
+        <ul key={`ul-${keyBase}`} className="list-disc space-y-1 pl-4 text-xs leading-relaxed text-slate-700">
+          {listItems.map((item, idx) => (
+            <li key={idx}>{renderInlineMarkdown(item)}</li>
+          ))}
+        </ul>
+      );
+      listItems = [];
+    }
+  };
+
+  lines.forEach((raw, idx) => {
+    const trimmed = raw.trim();
+    if (/^[-*]\s+/.test(trimmed)) {
+      listItems.push(trimmed.replace(/^[-*]\s+/, ''));
+    } else {
+      flushList(idx);
+      if (trimmed.length > 0) {
+        blocks.push(
+          <p key={`p-${idx}`} className="text-xs leading-relaxed text-slate-700">
+            {renderInlineMarkdown(trimmed)}
+          </p>
+        );
+      }
+    }
+  });
+  flushList(lines.length);
+
+  return <div className="space-y-1.5">{blocks}</div>;
 }
 
 export const CaseQA: React.FC<CaseQAProps> = ({
@@ -21,9 +84,9 @@ export const CaseQA: React.FC<CaseQAProps> = ({
   const [provider, setProvider] = useState<AIProviderChoice>(isSample ? 'auto' : 'ollama');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const [history, setHistory] = useState<{ q: string; res: QuestionResponse }[]>([]);
 
-  // Load persisted incident chat history from SQL DB on mount/case switch
   useEffect(() => {
     let cancelled = false;
     setHistory([]);
@@ -69,10 +132,11 @@ export const CaseQA: React.FC<CaseQAProps> = ({
   }, [token, caseId]);
 
   const suggestions = [
-    'Why was this classified this way?',
-    'What is the likely root cause?',
-    'What does the packet capture show?',
-    'What should I check next?',
+    'What caused this incident?',
+    'Which evidence supports the root cause?',
+    'What should I investigate next?',
+    'Were network problems involved?',
+    'How can I prevent this incident?',
   ];
 
   const handleAsk = async (text: string) => {
@@ -92,6 +156,16 @@ export const CaseQA: React.FC<CaseQAProps> = ({
       setError((err as { message?: string }).message || 'Unable to answer question.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleCopy = async (text: string, idx: number) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedIdx(idx);
+      window.setTimeout(() => setCopiedIdx(null), 1500);
+    } catch {
+      // clipboard unavailable
     }
   };
 
@@ -123,7 +197,7 @@ export const CaseQA: React.FC<CaseQAProps> = ({
             type="button"
             onClick={() => handleAsk(s)}
             disabled={loading}
-            className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700 hover:border-cobalt/40 hover:bg-cobalt-soft hover:text-cobalt disabled:opacity-50"
+            className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700 transition-colors hover:border-cobalt/40 hover:bg-cobalt-soft hover:text-cobalt disabled:opacity-50"
           >
             {s}
           </button>
@@ -157,7 +231,7 @@ export const CaseQA: React.FC<CaseQAProps> = ({
       </form>
 
       {error && (
-        <div className="mt-2.5 flex items-center gap-1.5 text-xs text-rose-700">
+        <div role="alert" className="mt-2.5 flex items-center gap-1.5 text-xs text-rose-700">
           <AlertCircle className="h-3.5 w-3.5" />
           {error}
         </div>
@@ -167,7 +241,27 @@ export const CaseQA: React.FC<CaseQAProps> = ({
         <div className="mt-4 max-h-[420px] space-y-3 overflow-y-auto border-t border-slate-100 pt-3">
           {history.map((entry, idx) => (
             <div key={idx} className="space-y-2 rounded-lg border border-slate-100 bg-slate-50/80 p-3">
-              <div className="text-xs font-semibold text-navy">{entry.q}</div>
+              <div className="flex items-start justify-between gap-2">
+                <div className="text-xs font-semibold text-navy">{entry.q}</div>
+                <button
+                  type="button"
+                  onClick={() => handleCopy(entry.res.answer, idx)}
+                  aria-label="Copy response"
+                  className="inline-flex shrink-0 items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600 hover:text-navy"
+                >
+                  {copiedIdx === idx ? (
+                    <>
+                      <Check className="h-2.5 w-2.5 text-emerald-600" />
+                      Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-2.5 w-2.5" />
+                      Copy
+                    </>
+                  )}
+                </button>
+              </div>
 
               {entry.res.scope_warning && (
                 <div className="rounded border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800">
@@ -181,11 +275,10 @@ export const CaseQA: React.FC<CaseQAProps> = ({
                 </div>
               )}
 
-              {/* Side-by-side comparison variants when Compare Both was selected */}
               {entry.res.variants && entry.res.variants.length > 1 ? (
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {entry.res.variants.map((v) => (
-                    <div key={v.provider} className="rounded-md border border-slate-200 bg-white p-2.5 space-y-1.5">
+                    <div key={v.provider} className="space-y-1.5 rounded-md border border-slate-200 bg-white p-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-1 text-[10px]">
                         <span className="font-mono font-semibold uppercase text-cobalt">
                           {v.provider} · {v.model || 'n/a'}
@@ -195,7 +288,7 @@ export const CaseQA: React.FC<CaseQAProps> = ({
                         )}
                       </div>
                       {v.answer ? (
-                        <p className="text-xs leading-relaxed text-slate-700">{v.answer}</p>
+                        <SafeMarkdown content={v.answer} />
                       ) : (
                         <p className="text-xs italic text-rose-700">{v.fallback_reason || 'Unavailable'}</p>
                       )}
@@ -208,10 +301,9 @@ export const CaseQA: React.FC<CaseQAProps> = ({
                   ))}
                 </div>
               ) : (
-                <p className="text-xs leading-relaxed text-slate-700">{entry.res.answer}</p>
+                <SafeMarkdown content={entry.res.answer} />
               )}
 
-              {/* Metadata & clickable citations */}
               <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                 <span className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-700">
                   {entry.res.provider}{entry.res.model ? `:${entry.res.model}` : ''}

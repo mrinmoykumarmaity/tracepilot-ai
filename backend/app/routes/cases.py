@@ -122,6 +122,9 @@ async def create_case(
     requested_provider = (ai_provider or settings.ai_provider or "auto").strip().lower()
     if requested_provider not in ("ollama", "groq", "auto", "compare", "disabled"):
         raise _err(status.HTTP_422_UNPROCESSABLE_ENTITY, "INVALID_AI_PROVIDER", "ai_provider must be one of: ollama, groq, auto, compare, disabled.", request)
+    # Demo / guest isolation: prevent unrestricted external paid API calls in recruiter demo mode
+    if user.role == "guest":
+        requested_provider = "disabled"
 
     if is_sample and (log_file is not None or (pcap_file is not None and (pcap_file.filename or "").strip())):
         raise _err(

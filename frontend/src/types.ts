@@ -510,6 +510,6 @@ export interface SystemHealthResponse {
   };
   queue: { queued: number; running: number; completed: number; failed: number };
   latency_ms: { sample_size: number; avg_ms: number | null; p50_ms: number | null; p95_ms: number | null };
-  disk: { total_gb: number | null; used_gb: number | null; free_gb: number | null; used_pct: number | null; healthy: boolean };
+  disk: { total_gb: number | null; used_gb: number | null; free_gb: number | null; used_pct: number | null; healthy: boolean; scope?: string; note?: string };
   recent_failures: { case_id: string; service: string; error_code: string; completed_at: string | null }[];
 }
