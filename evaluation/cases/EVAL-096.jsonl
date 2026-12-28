@@ -1,0 +1,10 @@
+{"ts":"2026-12-24T13:00:00Z","service":"billing-api","attempt_id":"m1-5-0","error_code":"ECONNREFUSED"}
+{"ts":"2026-12-24T13:00:08Z","service":"billing-api","attempt_id":"m1-5-1","error_code":"ECONNREFUSED"}
+{"ts":"2026-12-24T13:00:16Z","service":"billing-api","attempt_id":"m1-5-2","error_code":"ECONNREFUSED"}
+{"ts":"2026-12-24T13:00:24Z","service":"billing-api","attempt_id":"m1-5-3","error_code":"ECONNREFUSED"}
+{"ts":"2026-12-24T13:00:32Z","service":"billing-api","attempt_id":"m1-5-4","error_code":"ECONNREFUSED"}
+{"ts":"2026-12-24T13:01:40Z","service":"billing-api","attempt_id":"m2-5-0","status":429,"retry_after_s":30}
+{"ts":"2026-12-24T13:01:48Z","service":"billing-api","attempt_id":"m2-5-1","status":429,"retry_after_s":30}
+{"ts":"2026-12-24T13:01:56Z","service":"billing-api","attempt_id":"m2-5-2","status":429,"retry_after_s":30}
+{"ts":"2026-12-24T13:02:04Z","service":"billing-api","attempt_id":"m2-5-3","status":429,"retry_after_s":30}
+{"ts":"2026-12-24T13:02:12Z","service":"billing-api","attempt_id":"m2-5-4","status":429,"retry_after_s":30}

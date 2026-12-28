@@ -1,0 +1,60 @@
+Build TracePilot, an AI-assisted incident investigation platform, in the current Antigravity workspace.
+
+Act as the lead full-stack developer. Inspect existing files and project instructions first. Preserve unrelated edits. If TracePilot_PRD_TRD_System_Architecture.pdf is available, read it and use it as the product specification. The instructions below also work independently. Write a short checklist in TASKS.md, then implement the application in this session. Keep that checklist current as you work. Continue through implementation, testing and local launch. Do not stop after presenting a plan or a UI mockup.
+
+PRODUCT GOAL
+
+A developer investigating a failing chatbot should be able to answer three questions in under a minute. What failed? Which records support that conclusion? What should I check next?
+
+Deliver an end-to-end local application for Windows with PowerShell setup instructions. A reviewer should be able to click "Try sample incident" without registering, providing a private file or configuring an LLM. Keep synthetic samples clearly labelled. Use real API requests and the same processing pipeline for sample and uploaded cases.
+
+FIRST WORKING DEMO
+
+1. Generate a reproducible sample called INC-042 for service support-bot. Its window is 2026-12-28 10:00 through 10:05 UTC, excluding the endpoint. Create 40 unique attempts per minute. The five counts of HTTP 429 responses are 0, 36, 40, 40 and 34. All other responses are HTTP 200. Use a separate database case ID for each run.
+2. Ensure line 58 is attempt a-058 at 10:01:25 UTC with status 429, latency_ms 182, retry_after_s 30 and peer api.example. Include an optional matching synthetic TCP handshake at 10:01:24 UTC. Generate the sample data as files and compute the result from those files. Never hard-code a dashboard response.
+3. With AI disabled, verify 200 attempts, 150 failures, 50 successes, 75% failure rate and classification rate_limit. Label these as attempts. Clicking 10:01 must show 40 attempts, 36 failures and 4 successes. Clicking E02 must reveal redacted line 58 and the 30-second Retry-After value.
+4. E01 is the aggregate. E03 is optional packet context. Runbook R01 v1 section 2 recommends checking the quota and request rate, and respecting the delay on a safe retry. State that the exact quota is unknown. The exported PDF must match the stored report.
+5. Add a healthy sample and an ambiguous case with six 503 responses and four timeouts. The latter must return inconclusive and ask for the dependency log.
+
+STACK AND LAYOUT
+
+Use React, Vite and TypeScript for the browser. Use Tailwind CSS, Lucide icons and Recharts or equivalent accessible chart components. Use Python, FastAPI, Pydantic, SQLAlchemy, Alembic, MySQL 8.4, a separate Python worker and ReportLab for PDF export. Use Scapy for offline PCAP metadata. Use LangGraph, local embeddings, Chroma and optional Ollama for assisted explanations. Pin compatible dependencies and commit lockfiles where applicable.
+
+Organise the project into frontend/, backend/, worker/, shared/, runbooks/, samples/, tests/, evaluation/ and docs/ as appropriate. Keep classification and validation logic in one shared Python package. Provide Docker Compose, health checks, migrations, an idempotent seed command, .env.example and .gitignore. Keep secrets out of source control. Support a base configuration that does not require any model downloads or API keys. Make local AI an optional profile.
+
+DESIGN THE MAIN WORKFLOW
+
+Open on an incident workspace with a visible "Try sample incident" action and "New investigation" button. Use a compact navigation rail, light surfaces, navy text, cobalt actions, teal success states and restrained amber warnings. Use monospace for timestamps, event IDs and status codes. Keep the finding and evidence visible together on desktop. On a phone, stack the panels and open evidence in a drawer.
+
+Build case history, login, new investigation, processing status and case detail views. Show a service name and UTC window, input quality, counts, per-minute stacked chart, accessible data table, diagnosis, competing signals, clickable evidence, cited next steps, limitations, PDF download and delete confirmation. Connect chart selection and table filters. Clearly label rules-only mode and sample data. Handle empty, loading, failed, incomplete and unavailable-model states. Support keyboard use and visible focus. Verify desktop and mobile layouts. Remove dead controls, fake metrics and placeholder content.
+
+IMPLEMENT THE BACKEND
+
+- Create users, cases, jobs, uploads, evidence, reports, guide_chunks and citations. Enforce one job and at most one published report per case. Preserve redacted line and packet locators. Make case corrections new investigations.
+- Under /api/v1 implement POST /sessions, POST /cases, GET /cases, GET /cases/{id}, GET /cases/{id}/report, GET /cases/{id}/evidence and DELETE /cases/{id}. Support PDF content negotiation, cursor pagination and UTC filters. Return 202 from case creation with a status URL. Poll every two seconds until terminal. Use owner-scoped Idempotency-Key handling and return 409 for conflicting reuse.
+- Implement password hashing using a maintained library and short-lived JWT authentication. Validate signature, issuer, audience and expiry. Restrict guest sessions to curated samples. Derive ownership on the server. Return 404 on every cross-owner case route including evidence, export and deletion.
+- Use a MySQL job queue with transactional claims, a 15-second renewable lease and five-second heartbeat. Commit the claim before work. Allow one retry after lease expiry within the original 60-second deadline. Limit each owner to two active cases. Publish the result atomically only if the lease remains valid and the case is not deleted. Record queued, running, completed or failed independently of the diagnosis.
+- In private mode accept a service, start, end, one UTF-8 JSONL application log and an optional authorised classic PCAP. Limit the log to 10 MiB and 50,000 rows and the capture to 25 MiB and 100,000 packets. Validate content, reject archives and PCAPNG, and isolate parsing without network access. Store raw inputs privately under random keys. Disable uploads at the API in hosted sample mode.
+- Require timezone-aware ts, service, attempt_id and either status or error_code. Convert times to UTC. Count skipped records and preserve their line numbers. Deduplicate by service and attempt ID. Exclude conflicting duplicates. Fail clearly if no valid in-window rows remain. Treat log text as untrusted and remove credentials, bodies, cookies, query strings and identifying addresses before display, export, logging or model use.
+- Use only offline packet metadata as context. Match unambiguous peer and time observations within two seconds when clocks align. Never infer an encrypted HTTP status from packets. Exclude live capture, decryption and automated remediation.
+- Remove raw uploads after terminal processing, within 24 hours at most. Expire derived cases after seven days. Explicit deletion must revoke access immediately and remove stored case data within 15 minutes. Test these rules with a controllable clock.
+
+CLASSIFICATION AND AI
+
+Use deterministic Python rules for counts and classification. Map HTTP 429 to rate_limit, 401 to auth_rejected and dependency 503 to upstream_503. Map TIMEOUT to request_timeout, DNS_NXDOMAIN to dns_name_error, ECONNREFUSED to tcp_refused, CERT_VERIFY_FAILED to tls_cert_error and POOL_TIMEOUT to db_pool_timeout.
+
+Count status >= 400 or a nonempty error_code as a failed attempt. Unknown and conflicting failures remain in the denominator. Return healthy for zero failures. Otherwise require at least three failures and one category covering at least 70% of failures. If the condition fails, return inconclusive, show the competing counts and ask for a specific missing record.
+
+Create original, reviewed troubleshooting guides for all eight classes. Store versioned section IDs. For the assisted path, use LangGraph to collect permitted facts, retrieve up to three relevant sections from Chroma, generate a structured explanation and validate it. Filter by active version and class. Index only runbooks. Keep all incident data out of the shared index.
+
+Use a configurable local Ollama model such as Llama 3.2. Keep remote providers disabled by default. Use Pydantic to reject unsupported claims, unknown references and changed classifications. Render numeric values from stored facts and action wording from approved guides. Give the model a single 10-second deadline. If it is missing or fails validation, display the same classification with a rules-only template. For the no-model demo, allow an exact-class lookup of bundled approved guides. When no guide matches, omit advice and ask for the missing evidence.
+
+VERIFICATION AND DELIVERY
+
+- Complete the core workflow before optional extensions. After core checks pass, add cited case-specific Q&A and Isolation Forest timeline highlights if feasible. Keep both isolated from classification. Treat Groq as opt-in for synthetic cases only. Document unfinished extensions accurately.
+- Use unittest and coverage.py, MySQL integration tests, frontend checks and browser tests. Check the three sample cases, malformed lines, duplicates, threshold boundaries, time filters, owner isolation, model timeout, fabricated citations, deletion races, redaction and PDF contents. For 98 valid and two malformed records, show 98 accepted and two skipped. Modify a fixture and verify computed results change.
+- Build a seeded evaluation set of 100 independent cases with 10 per failure category, 10 healthy and 10 inconclusive. Keep the answer manifest outside the worker. Report actual accuracy by class, false alarms, abstentions, citation validity, separate AI and rules-only latency, failures and coverage. Targets are 68/80 labelled failures, 10/10 healthy, at least 9/10 ambiguous, 100% valid references, p95 under 30 seconds and at least 80% backend statement coverage. Never invent results or claim an unrun check passed.
+- Write README.md with clean Windows PowerShell and Docker startup instructions, local URLs, the sample workflow, testing, troubleshooting and optional model setup. Add a Mermaid architecture diagram, schema, API examples, an evaluation report and a three-minute recruiter demo script. Include deployment instructions for a sample-only frontend, backend, worker and managed MySQL. Do not publish, push, purchase services or send private data externally.
+- Run migrations, build, start services, exercise the actual UI, download and inspect the PDF, run tests, fix failures and rerun affected checks. When a dependency is unavailable, finish all independent tasks and give the exact remaining command and blocker. End with what works, the local URL if running, exact startup commands, measured test results, remaining gaps and the shortest path to opening INC-042.
+
+Begin implementation now.

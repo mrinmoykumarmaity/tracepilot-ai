@@ -1,0 +1,126 @@
+# TracePilot Docker Compose
+# Base stack runs deterministic rules-only mode with zero model downloads or API keys.
+# Optional local AI profile:
+#   docker compose --profile ai up -d
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: tracepilot-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_dev_change_me}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-tracepilot}
+      MYSQL_USER: ${MYSQL_USER:-tracepilot}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-tracepilot_dev_change_me}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-root_dev_change_me}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: tracepilot-api
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: mysql+pymysql://${MYSQL_USER:-tracepilot}:${MYSQL_PASSWORD:-tracepilot_dev_change_me}@mysql:3306/${MYSQL_DATABASE:-tracepilot}
+      JWT_SECRET: ${JWT_SECRET:-dev-only-change-this-to-a-long-random-secret-key-min-32-chars}
+      JWT_ISSUER: tracepilot-api
+      JWT_AUDIENCE: tracepilot-web
+      UPLOAD_MODE: ${UPLOAD_MODE:-private}
+      PRIVATE_STORAGE_DIR: /data/private_uploads
+      RUNBOOKS_DIR: /app/runbooks
+      SAMPLES_DIR: /app/samples/data
+      CORS_ORIGINS: http://localhost:5173,http://localhost:8081,http://127.0.0.1:5173,http://127.0.0.1:8081
+      CHROMA_PERSIST_DIR: /data/chroma_data
+      ANONYMIZED_TELEMETRY: "False"
+      AI_ENABLED: ${AI_ENABLED:-false}
+      AI_PROVIDER: ${AI_PROVIDER:-ollama}
+      AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-30}
+      OLLAMA_BASE_URL: ${DOCKER_OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2}
+      GROQ_ENABLED: ${GROQ_ENABLED:-false}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8000:8000"
+    volumes:
+      - uploads_data:/data/private_uploads
+      - chroma_data:/data/chroma_data
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  worker:
+    build:
+      context: .
+      dockerfile: worker/Dockerfile
+    container_name: tracepilot-worker
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: mysql+pymysql://${MYSQL_USER:-tracepilot}:${MYSQL_PASSWORD:-tracepilot_dev_change_me}@mysql:3306/${MYSQL_DATABASE:-tracepilot}
+      PRIVATE_STORAGE_DIR: /data/private_uploads
+      RUNBOOKS_DIR: /app/runbooks
+      SAMPLES_DIR: /app/samples/data
+      CHROMA_PERSIST_DIR: /data/chroma_data
+      ANONYMIZED_TELEMETRY: "False"
+      AI_ENABLED: ${AI_ENABLED:-false}
+      AI_PROVIDER: ${AI_PROVIDER:-ollama}
+      AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-30}
+      OLLAMA_BASE_URL: ${DOCKER_OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2}
+      GROQ_ENABLED: ${GROQ_ENABLED:-false}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - uploads_data:/data/private_uploads
+      - chroma_data:/data/chroma_data
+    depends_on:
+      mysql:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: frontend
+      dockerfile: Dockerfile
+    container_name: tracepilot-frontend
+    restart: unless-stopped
+    ports:
+      - "8081:80"
+    depends_on:
+      - api
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: tracepilot-ollama
+    profiles: ["ai"]
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+
+volumes:
+  mysql_data:
+  uploads_data:
+  chroma_data:
+  ollama_data:

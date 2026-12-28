@@ -1,0 +1,40 @@
+{
+  "samples": [
+    {
+      "sample_id": "INC-042",
+      "title": "INC-042 · Support Bot Rate Limit Burst",
+      "description": "Synthetic 5-minute window with 200 unique attempts, HTTP 429 burst starting at 10:01 UTC, Retry-After 30s on line 58 (a-058), and optional matching TCP handshake PCAP.",
+      "service": "support-bot",
+      "window_start": "2026-12-28T10:00:00Z",
+      "window_end": "2026-12-28T10:05:00Z",
+      "log_file": "inc_042.jsonl",
+      "pcap_file": "inc_042.pcap",
+      "synthetic": true,
+      "tags": ["synthetic", "rate-limit", "pcap"]
+    },
+    {
+      "sample_id": "SAMPLE-HEALTHY",
+      "title": "Healthy Baseline · Support Bot",
+      "description": "Synthetic 5-minute baseline containing 50 unique HTTP 200 attempts with zero failures.",
+      "service": "support-bot",
+      "window_start": "2026-12-28T11:00:00Z",
+      "window_end": "2026-12-28T11:05:00Z",
+      "log_file": "sample_healthy.jsonl",
+      "pcap_file": null,
+      "synthetic": true,
+      "tags": ["synthetic", "healthy", "baseline"]
+    },
+    {
+      "sample_id": "SAMPLE-AMBIGUOUS",
+      "title": "Ambiguous Mixed Signals · Checkout Bot",
+      "description": "Synthetic incident with six dependency HTTP 503 responses and four TIMEOUT errors (60% leading share — below the 70% threshold).",
+      "service": "checkout-bot",
+      "window_start": "2026-12-28T12:00:00Z",
+      "window_end": "2026-12-28T12:05:00Z",
+      "log_file": "sample_ambiguous.jsonl",
+      "pcap_file": null,
+      "synthetic": true,
+      "tags": ["synthetic", "inconclusive", "mixed-signals"]
+    }
+  ]
+}

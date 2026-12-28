@@ -1,0 +1,15 @@
+{"ts":"2026-12-22T07:01:26Z","service":"auth-gateway","attempt_id":"e-047-000","latency_ms":389,"peer":"api.example","error_code":"DNS_NXDOMAIN"}
+{"ts":"2026-12-22T07:01:44Z","service":"auth-gateway","attempt_id":"e-047-001","latency_ms":89,"peer":"api.example","error_code":"DNS_NXDOMAIN"}
+{"ts":"2026-12-22T07:01:45Z","service":"auth-gateway","attempt_id":"e-047-002","latency_ms":306,"peer":"api.example","error_code":"DNS_NXDOMAIN"}
+{"ts":"2026-12-22T07:03:29Z","service":"auth-gateway","attempt_id":"e-047-003","latency_ms":415,"peer":"api.example","error_code":"DNS_NXDOMAIN"}
+{"ts":"2026-12-22T07:01:34Z","service":"auth-gateway","attempt_id":"e-047-004","latency_ms":701,"peer":"api.example","error_code":"DNS_NXDOMAIN"}
+{"ts":"2026-12-22T07:02:56Z","service":"auth-gateway","attempt_id":"e-047-005","latency_ms":175,"peer":"api.example","status":503,"dependency":"upstream-api"}
+{"ts":"2026-12-22T07:01:36Z","service":"auth-gateway","attempt_id":"e-047-006","latency_ms":334,"peer":"api.example","status":200}
+{"ts":"2026-12-22T07:00:36Z","service":"auth-gateway","attempt_id":"e-047-007","latency_ms":114,"peer":"api.example","status":200}
+{"ts":"2026-12-22T07:03:54Z","service":"auth-gateway","attempt_id":"e-047-008","latency_ms":288,"peer":"api.example","status":200}
+{"ts":"2026-12-22T07:01:57Z","service":"auth-gateway","attempt_id":"e-047-009","latency_ms":816,"peer":"api.example","status":200}
+{"ts":"2026-12-22T07:02:10Z","service":"auth-gateway","attempt_id":"e-047-010","latency_ms":795,"peer":"api.example","status":200}
+{"ts":"2026-12-22T07:04:44Z","service":"auth-gateway","attempt_id":"e-047-011","latency_ms":855,"peer":"api.example","status":200}
+{"ts":"2026-12-22T07:02:45Z","service":"auth-gateway","attempt_id":"e-047-012","latency_ms":518,"peer":"api.example","status":200}
+{"ts":"2026-12-22T07:02:56Z","service":"auth-gateway","attempt_id":"e-047-013","latency_ms":457,"peer":"api.example","status":200}
+{"ts":"2026-12-22T07:02:47Z","service":"auth-gateway","attempt_id":"e-047-014","latency_ms":164,"peer":"api.example","status":200}

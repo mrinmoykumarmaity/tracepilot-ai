@@ -1,0 +1,12 @@
+{"ts":"2026-12-24T09:00:00Z","service":"billing-api","attempt_id":"inc-1-0","status":429}
+{"ts":"2026-12-24T09:00:10Z","service":"billing-api","attempt_id":"inc-1-1","status":429}
+{"ts":"2026-12-24T09:00:30Z","service":"billing-api","attempt_id":"inc-ok-1-0","status":200}
+{"ts":"2026-12-24T09:00:35Z","service":"billing-api","attempt_id":"inc-ok-1-1","status":200}
+{"ts":"2026-12-24T09:00:40Z","service":"billing-api","attempt_id":"inc-ok-1-2","status":200}
+{"ts":"2026-12-24T09:00:45Z","service":"billing-api","attempt_id":"inc-ok-1-3","status":200}
+{"ts":"2026-12-24T09:00:50Z","service":"billing-api","attempt_id":"inc-ok-1-4","status":200}
+{"ts":"2026-12-24T09:00:55Z","service":"billing-api","attempt_id":"inc-ok-1-5","status":200}
+{"ts":"2026-12-24T09:01:00Z","service":"billing-api","attempt_id":"inc-ok-1-6","status":200}
+{"ts":"2026-12-24T09:01:05Z","service":"billing-api","attempt_id":"inc-ok-1-7","status":200}
+{"ts":"2026-12-24T09:01:10Z","service":"billing-api","attempt_id":"inc-ok-1-8","status":200}
+{"ts":"2026-12-24T09:01:15Z","service":"billing-api","attempt_id":"inc-ok-1-9","status":200}

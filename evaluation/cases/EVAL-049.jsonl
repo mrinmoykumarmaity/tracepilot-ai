@@ -1,0 +1,15 @@
+{"ts":"2026-12-22T08:04:23Z","service":"support-bot","attempt_id":"e-048-000","latency_ms":303,"peer":"api.example","error_code":"DNS_NXDOMAIN"}
+{"ts":"2026-12-22T08:01:54Z","service":"support-bot","attempt_id":"e-048-001","latency_ms":101,"peer":"api.example","error_code":"DNS_NXDOMAIN"}
+{"ts":"2026-12-22T08:00:30Z","service":"support-bot","attempt_id":"e-048-002","latency_ms":184,"peer":"api.example","error_code":"DNS_NXDOMAIN"}
+{"ts":"2026-12-22T08:02:00Z","service":"support-bot","attempt_id":"e-048-003","latency_ms":445,"peer":"api.example","error_code":"DNS_NXDOMAIN"}
+{"ts":"2026-12-22T08:00:34Z","service":"support-bot","attempt_id":"e-048-004","latency_ms":656,"peer":"api.example","error_code":"DNS_NXDOMAIN"}
+{"ts":"2026-12-22T08:00:09Z","service":"support-bot","attempt_id":"e-048-005","latency_ms":409,"peer":"api.example","status":503,"dependency":"upstream-api"}
+{"ts":"2026-12-22T08:00:15Z","service":"support-bot","attempt_id":"e-048-006","latency_ms":335,"peer":"api.example","status":200}
+{"ts":"2026-12-22T08:03:25Z","service":"support-bot","attempt_id":"e-048-007","latency_ms":441,"peer":"api.example","status":200}
+{"ts":"2026-12-22T08:02:03Z","service":"support-bot","attempt_id":"e-048-008","latency_ms":730,"peer":"api.example","status":200}
+{"ts":"2026-12-22T08:01:19Z","service":"support-bot","attempt_id":"e-048-009","latency_ms":128,"peer":"api.example","status":200}
+{"ts":"2026-12-22T08:00:40Z","service":"support-bot","attempt_id":"e-048-010","latency_ms":768,"peer":"api.example","status":200}
+{"ts":"2026-12-22T08:04:42Z","service":"support-bot","attempt_id":"e-048-011","latency_ms":768,"peer":"api.example","status":200}
+{"ts":"2026-12-22T08:04:21Z","service":"support-bot","attempt_id":"e-048-012","latency_ms":704,"peer":"api.example","status":200}
+{"ts":"2026-12-22T08:02:10Z","service":"support-bot","attempt_id":"e-048-013","latency_ms":839,"peer":"api.example","status":200}
+{"ts":"2026-12-22T08:01:46Z","service":"support-bot","attempt_id":"e-048-014","latency_ms":214,"peer":"api.example","status":200}

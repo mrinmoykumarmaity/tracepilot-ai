@@ -1,0 +1,119 @@
+"""Separate TracePilot Python worker daemon: claims jobs, renews 15s leases every 5s, runs retention sweeps."""
+
+from __future__ import annotations
+
+import logging
+import signal
+import sys
+import threading
+import time
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+for p in (PROJECT_ROOT / "shared", PROJECT_ROOT / "backend", PROJECT_ROOT / "worker"):
+    if str(p) not in sys.path:
+        sys.path.insert(0, str(p))
+
+from app.config import get_settings
+from app.db import SessionLocal, init_db_tables
+from app.queue import claim_next_job, renew_lease
+from app.seed import seed_all
+from app.storage import run_retention_sweep
+from app_worker.pipeline import process_claimed_job
+from app_worker.rag import index_runbooks_to_chroma
+
+logging.basicConfig(
+    level=get_settings().log_level,
+    format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
+)
+logger = logging.getLogger("tracepilot.worker")
+
+_stop_event = threading.Event()
+
+
+def _heartbeat_loop(case_id: str, lease_token: str, interval_s: float, done_event: threading.Event) -> None:
+    while not done_event.wait(timeout=interval_s):
+        db = SessionLocal()
+        try:
+            ok = renew_lease(db, case_id, lease_token)
+            if not ok:
+                logger.info("Heartbeat stopped for case_id=%s (lease lost or case deleted).", case_id)
+                break
+        except Exception as exc:
+            logger.warning("Heartbeat error for case_id=%s: %s", case_id, type(exc).__name__)
+        finally:
+            db.close()
+
+
+def run_worker_forever(poll_interval_s: float = 0.5) -> None:
+    settings = get_settings()
+    init_db_tables()
+    try:
+        seed_all()
+        db_init = SessionLocal()
+        try:
+            idx_res = index_runbooks_to_chroma(db_init)
+            logger.info("Runbook Chroma index status: %s", idx_res)
+        finally:
+            db_init.close()
+    except Exception as exc:
+        logger.warning("Worker startup initialization warning: %s", type(exc).__name__)
+
+    logger.info(
+        "TracePilot worker started (lease=%ss heartbeat=%ss ai_enabled=%s provider=%s)",
+        settings.job_lease_seconds,
+        settings.job_heartbeat_seconds,
+        settings.ai_enabled,
+        settings.ai_provider,
+    )
+
+    last_sweep = time.monotonic()
+
+    while not _stop_event.is_set():
+        db = SessionLocal()
+        try:
+            # Run retention / deletion purge sweep every 60 seconds
+            if time.monotonic() - last_sweep >= 60.0:
+                stats = run_retention_sweep(db)
+                if any(v > 0 for v in stats.values()):
+                    logger.info("Retention sweep: %s", stats)
+                last_sweep = time.monotonic()
+
+            job = claim_next_job(db)
+            if job is None:
+                db.close()
+                _stop_event.wait(timeout=poll_interval_s)
+                continue
+
+            case_id = job.case_id
+            lease_token = job.lease_token or ""
+            done_event = threading.Event()
+            hb = threading.Thread(
+                target=_heartbeat_loop,
+                args=(case_id, lease_token, float(settings.job_heartbeat_seconds), done_event),
+                daemon=True,
+            )
+            hb.start()
+            try:
+                process_claimed_job(db, case_id, lease_token)
+            finally:
+                done_event.set()
+                hb.join(timeout=2.0)
+        except Exception as exc:
+            logger.exception("Worker loop error: %s", type(exc).__name__)
+            _stop_event.wait(timeout=1.0)
+        finally:
+            db.close()
+
+    logger.info("TracePilot worker stopped cleanly.")
+
+
+def _handle_signal(_sig, _frame):
+    logger.info("Shutdown signal received; stopping worker after active job...")
+    _stop_event.set()
+
+
+if __name__ == "__main__":
+    signal.signal(signal.SIGINT, _handle_signal)
+    signal.signal(signal.SIGTERM, _handle_signal)
+    run_worker_forever()

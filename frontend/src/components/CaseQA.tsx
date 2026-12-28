@@ -1,0 +1,261 @@
+import React, { useEffect, useState } from 'react';
+import { MessageSquare, Send, AlertCircle, Loader2, Clock, Hash } from 'lucide-react';
+import { askCaseQuestion, fetchCaseMessages } from '../api';
+import type { AIProviderChoice, QuestionResponse } from '../types';
+import { ProviderSelect } from './ProviderSelect';
+
+interface CaseQAProps {
+  token: string;
+  caseId: string;
+  isSample: boolean;
+  onSelectEvidenceRef: (ref: string) => void;
+}
+
+export const CaseQA: React.FC<CaseQAProps> = ({
+  token,
+  caseId,
+  isSample,
+  onSelectEvidenceRef,
+}) => {
+  const [question, setQuestion] = useState('');
+  const [provider, setProvider] = useState<AIProviderChoice>(isSample ? 'auto' : 'ollama');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [history, setHistory] = useState<{ q: string; res: QuestionResponse }[]>([]);
+
+  // Load persisted incident chat history from SQL DB on mount/case switch
+  useEffect(() => {
+    let cancelled = false;
+    setHistory([]);
+    fetchCaseMessages(token, caseId)
+      .then((data) => {
+        if (cancelled) return;
+        const pairs: { q: string; res: QuestionResponse }[] = [];
+        let pendingQ: string | null = null;
+        for (const msg of data.messages) {
+          if (msg.role === 'user') {
+            pendingQ = msg.content;
+          } else if (msg.role === 'assistant' && pendingQ !== null) {
+            pairs.push({
+              q: pendingQ,
+              res: {
+                case_id: caseId,
+                answer: msg.content,
+                in_scope: msg.in_scope,
+                scope_warning: msg.scope_warning || null,
+                cited_evidence_ids: msg.cited_evidence_ids || [],
+                cited_guide_refs: msg.cited_guide_refs || [],
+                mode: msg.mode || 'rules_only',
+                provider: msg.provider || 'rules_only',
+                model: msg.model || null,
+                latency_ms: msg.latency_ms ?? null,
+                usage: msg.usage || null,
+                fallback_reason: msg.fallback_reason || null,
+                rag_source: msg.rag_source || null,
+                variants: msg.variants || [],
+              },
+            });
+            pendingQ = null;
+          }
+        }
+        setHistory(pairs);
+      })
+      .catch(() => {
+        // Fresh case or empty history
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token, caseId]);
+
+  const suggestions = [
+    'Why was this classified this way?',
+    'What is the likely root cause?',
+    'What does the packet capture show?',
+    'What should I check next?',
+  ];
+
+  const handleAsk = async (text: string) => {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const chatHistory = history.slice(-4).flatMap((h) => [
+        { role: 'user' as const, content: h.q },
+        { role: 'assistant' as const, content: h.res.answer },
+      ]);
+      const res = await askCaseQuestion(token, caseId, trimmed, provider, chatHistory);
+      setHistory((prev) => [...prev, { q: trimmed, res }]);
+      setQuestion('');
+    } catch (err) {
+      setError((err as { message?: string }).message || 'Unable to answer question.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-card">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <MessageSquare className="h-4 w-4 text-cobalt" />
+          <h3 className="text-sm font-semibold text-navy">Incident AI Chatbot</h3>
+        </div>
+        <ProviderSelect
+          id="qa-provider-select"
+          value={provider}
+          onChange={setProvider}
+          privateOnly={!isSample}
+          disabled={loading}
+          compact
+        />
+      </div>
+      <p className="mt-1 text-xs text-slate-500">
+        Grounded in this case&apos;s evidence and ChromaDB runbooks.{' '}
+        {!isSample && <span className="font-medium text-teal-800">Private case — Ollama local only.</span>}
+      </p>
+
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        {suggestions.map((s) => (
+          <button
+            key={s}
+            type="button"
+            onClick={() => handleAsk(s)}
+            disabled={loading}
+            className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700 hover:border-cobalt/40 hover:bg-cobalt-soft hover:text-cobalt disabled:opacity-50"
+          >
+            {s}
+          </button>
+        ))}
+      </div>
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          handleAsk(question);
+        }}
+        className="mt-3 flex gap-2"
+      >
+        <input
+          type="text"
+          value={question}
+          onChange={(e) => setQuestion(e.target.value)}
+          placeholder="Ask about root cause, evidence, PCAP, or next steps…"
+          aria-label="Ask a follow-up question about this incident"
+          className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-navy placeholder:text-slate-400 focus:border-cobalt"
+        />
+        <button
+          type="submit"
+          disabled={loading || question.trim().length < 3}
+          aria-label="Submit question"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-cobalt px-3.5 py-2 text-sm font-medium text-white hover:bg-cobalt-hover disabled:opacity-50"
+        >
+          {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+          Ask
+        </button>
+      </form>
+
+      {error && (
+        <div className="mt-2.5 flex items-center gap-1.5 text-xs text-rose-700">
+          <AlertCircle className="h-3.5 w-3.5" />
+          {error}
+        </div>
+      )}
+
+      {history.length > 0 && (
+        <div className="mt-4 max-h-[420px] space-y-3 overflow-y-auto border-t border-slate-100 pt-3">
+          {history.map((entry, idx) => (
+            <div key={idx} className="space-y-2 rounded-lg border border-slate-100 bg-slate-50/80 p-3">
+              <div className="text-xs font-semibold text-navy">{entry.q}</div>
+
+              {entry.res.scope_warning && (
+                <div className="rounded border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800">
+                  {entry.res.scope_warning}
+                </div>
+              )}
+
+              {entry.res.fallback_reason && (
+                <div className="text-[11px] font-mono text-amber-800">
+                  Fallback: {entry.res.fallback_reason}
+                </div>
+              )}
+
+              {/* Side-by-side comparison variants when Compare Both was selected */}
+              {entry.res.variants && entry.res.variants.length > 1 ? (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {entry.res.variants.map((v) => (
+                    <div key={v.provider} className="rounded-md border border-slate-200 bg-white p-2.5 space-y-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-1 text-[10px]">
+                        <span className="font-mono font-semibold uppercase text-cobalt">
+                          {v.provider} · {v.model || 'n/a'}
+                        </span>
+                        {v.latency_ms !== null && (
+                          <span className="font-mono text-slate-500">{v.latency_ms.toFixed(0)}ms</span>
+                        )}
+                      </div>
+                      {v.answer ? (
+                        <p className="text-xs leading-relaxed text-slate-700">{v.answer}</p>
+                      ) : (
+                        <p className="text-xs italic text-rose-700">{v.fallback_reason || 'Unavailable'}</p>
+                      )}
+                      {v.usage?.total_tokens !== null && v.usage?.total_tokens !== undefined && (
+                        <div className="font-mono text-[10px] text-slate-500">
+                          {v.usage.total_tokens} tokens ({v.usage.prompt_tokens ?? 0} in / {v.usage.completion_tokens ?? 0} out)
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs leading-relaxed text-slate-700">{entry.res.answer}</p>
+              )}
+
+              {/* Metadata & clickable citations */}
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                <span className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-700">
+                  {entry.res.provider}{entry.res.model ? `:${entry.res.model}` : ''}
+                </span>
+                {entry.res.rag_source && (
+                  <span className="rounded border border-blue-200 bg-blue-50 px-1.5 py-0.5 font-mono text-[10px] text-blue-800">
+                    rag:{entry.res.rag_source}
+                  </span>
+                )}
+                {entry.res.latency_ms !== null && (
+                  <span className="inline-flex items-center gap-0.5 font-mono text-[10px] text-slate-500">
+                    <Clock className="h-2.5 w-2.5" />
+                    {entry.res.latency_ms.toFixed(0)}ms
+                  </span>
+                )}
+                {entry.res.usage?.total_tokens !== null && entry.res.usage?.total_tokens !== undefined && (
+                  <span className="inline-flex items-center gap-0.5 font-mono text-[10px] text-slate-500">
+                    <Hash className="h-2.5 w-2.5" />
+                    {entry.res.usage.total_tokens} tok
+                  </span>
+                )}
+                {entry.res.cited_evidence_ids.map((eid) => (
+                  <button
+                    key={eid}
+                    type="button"
+                    onClick={() => onSelectEvidenceRef(eid)}
+                    className="rounded border border-cobalt/30 bg-white px-2 py-0.5 font-mono text-[10px] font-semibold text-cobalt hover:bg-cobalt-soft"
+                  >
+                    {eid}
+                  </button>
+                ))}
+                {entry.res.cited_guide_refs.map((gref) => (
+                  <span
+                    key={gref}
+                    className="rounded border border-teal-200 bg-teal-50 px-2 py-0.5 font-mono text-[10px] font-medium text-teal-800"
+                  >
+                    {gref}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+};

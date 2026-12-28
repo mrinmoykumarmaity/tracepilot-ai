@@ -1,0 +1,72 @@
+{
+  "mode": "rules_only",
+  "seed": 20261228,
+  "total_cases": 100,
+  "errors": [],
+  "failure_classification": {
+    "correct": 80,
+    "total": 80,
+    "accuracy_pct": 100.0
+  },
+  "healthy_controls": {
+    "correct": 10,
+    "total": 10,
+    "false_alarms": 0
+  },
+  "inconclusive_abstentions": {
+    "correct": 10,
+    "total": 10
+  },
+  "citation_validity": {
+    "valid": 280,
+    "total": 280,
+    "pct": 100.0
+  },
+  "latency_ms": {
+    "p50": 10.17,
+    "p95": 13.24,
+    "max": 13.77
+  },
+  "per_class": {
+    "auth_rejected": {
+      "correct": 10,
+      "total": 10
+    },
+    "db_pool_timeout": {
+      "correct": 10,
+      "total": 10
+    },
+    "dns_name_error": {
+      "correct": 10,
+      "total": 10
+    },
+    "healthy": {
+      "correct": 10,
+      "total": 10
+    },
+    "inconclusive": {
+      "correct": 10,
+      "total": 10
+    },
+    "rate_limit": {
+      "correct": 10,
+      "total": 10
+    },
+    "request_timeout": {
+      "correct": 10,
+      "total": 10
+    },
+    "tcp_refused": {
+      "correct": 10,
+      "total": 10
+    },
+    "tls_cert_error": {
+      "correct": 10,
+      "total": 10
+    },
+    "upstream_503": {
+      "correct": 10,
+      "total": 10
+    }
+  }
+}

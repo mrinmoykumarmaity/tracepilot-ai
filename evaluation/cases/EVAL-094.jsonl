@@ -1,0 +1,10 @@
+{"ts":"2026-12-24T11:00:00Z","service":"support-bot","attempt_id":"m1-3-0","error_code":"TIMEOUT"}
+{"ts":"2026-12-24T11:00:08Z","service":"support-bot","attempt_id":"m1-3-1","error_code":"TIMEOUT"}
+{"ts":"2026-12-24T11:00:16Z","service":"support-bot","attempt_id":"m1-3-2","error_code":"TIMEOUT"}
+{"ts":"2026-12-24T11:00:24Z","service":"support-bot","attempt_id":"m1-3-3","error_code":"TIMEOUT"}
+{"ts":"2026-12-24T11:00:32Z","service":"support-bot","attempt_id":"m1-3-4","error_code":"TIMEOUT"}
+{"ts":"2026-12-24T11:01:40Z","service":"support-bot","attempt_id":"m2-3-0","error_code":"CERT_VERIFY_FAILED"}
+{"ts":"2026-12-24T11:01:48Z","service":"support-bot","attempt_id":"m2-3-1","error_code":"CERT_VERIFY_FAILED"}
+{"ts":"2026-12-24T11:01:56Z","service":"support-bot","attempt_id":"m2-3-2","error_code":"CERT_VERIFY_FAILED"}
+{"ts":"2026-12-24T11:02:04Z","service":"support-bot","attempt_id":"m2-3-3","error_code":"CERT_VERIFY_FAILED"}
+{"ts":"2026-12-24T11:02:12Z","service":"support-bot","attempt_id":"m2-3-4","error_code":"CERT_VERIFY_FAILED"}

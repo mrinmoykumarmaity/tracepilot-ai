@@ -1,0 +1,10 @@
+{"ts":"2026-12-24T10:00:00Z","service":"search-svc","attempt_id":"m1-2-0","status":503,"dependency":"upstream-api"}
+{"ts":"2026-12-24T10:00:08Z","service":"search-svc","attempt_id":"m1-2-1","status":503,"dependency":"upstream-api"}
+{"ts":"2026-12-24T10:00:16Z","service":"search-svc","attempt_id":"m1-2-2","status":503,"dependency":"upstream-api"}
+{"ts":"2026-12-24T10:00:24Z","service":"search-svc","attempt_id":"m1-2-3","status":503,"dependency":"upstream-api"}
+{"ts":"2026-12-24T10:00:32Z","service":"search-svc","attempt_id":"m1-2-4","status":503,"dependency":"upstream-api"}
+{"ts":"2026-12-24T10:00:40Z","service":"search-svc","attempt_id":"m1-2-5","status":503,"dependency":"upstream-api"}
+{"ts":"2026-12-24T10:01:40Z","service":"search-svc","attempt_id":"m2-2-0","error_code":"ECONNREFUSED"}
+{"ts":"2026-12-24T10:01:48Z","service":"search-svc","attempt_id":"m2-2-1","error_code":"ECONNREFUSED"}
+{"ts":"2026-12-24T10:01:56Z","service":"search-svc","attempt_id":"m2-2-2","error_code":"ECONNREFUSED"}
+{"ts":"2026-12-24T10:02:04Z","service":"search-svc","attempt_id":"m2-2-3","error_code":"ECONNREFUSED"}

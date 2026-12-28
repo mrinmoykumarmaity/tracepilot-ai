@@ -1,0 +1,146 @@
+"""Authentication routes: login, guest session, and user registration."""
+
+from __future__ import annotations
+
+import re
+import secrets
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.db import get_db
+from app.models import User
+from app.security import create_access_token, hash_password, verify_password
+
+router = APIRouter(prefix="/sessions", tags=["auth"])
+
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+class SessionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    mode: str = Field(default="guest", pattern="^(guest|login)$")
+    login: Optional[str] = Field(default=None, max_length=120)
+    password: Optional[str] = Field(default=None, max_length=128)
+
+
+class RegisterRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    login: str = Field(..., min_length=5, max_length=120)
+    password: str = Field(..., min_length=8, max_length=128)
+
+
+class SessionResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    expires_in: int
+    user_id: str
+    login: str
+    role: str
+    sample_only: bool
+
+
+@router.post("/register", response_model=SessionResponse, status_code=status.HTTP_201_CREATED)
+def register_user(payload: RegisterRequest, request: Request, db: Session = Depends(get_db)):
+    req_id = getattr(request.state, "request_id", "unknown")
+    normalized_login = payload.login.strip().lower()
+    if not _EMAIL_RE.match(normalized_login):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "error_code": "INVALID_EMAIL",
+                "message": "Enter a valid email address.",
+                "request_id": req_id,
+            },
+        )
+    existing = db.scalar(select(User).where(User.login == normalized_login))
+    if existing is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error_code": "ACCOUNT_EXISTS",
+                "message": "An account with this email already exists.",
+                "request_id": req_id,
+            },
+        )
+
+    user = User(
+        id=f"user-{secrets.token_hex(8)}",
+        login=normalized_login,
+        password_hash=hash_password(payload.password),
+        role="user",
+    )
+    db.add(user)
+    db.commit()
+    token, expires_in = create_access_token(user.id, user.login, user.role)
+    return SessionResponse(
+        access_token=token,
+        expires_in=expires_in,
+        user_id=user.id,
+        login=user.login,
+        role=user.role,
+        sample_only=False,
+    )
+
+
+@router.post("", response_model=SessionResponse)
+def create_session(payload: SessionRequest, request: Request, db: Session = Depends(get_db)):
+    req_id = getattr(request.state, "request_id", "unknown")
+
+    if payload.mode == "guest":
+        guest_id = f"guest-{secrets.token_hex(8)}"
+        guest_login = f"guest-{secrets.token_hex(4)}@sample.tracepilot"
+        user = User(
+            id=guest_id,
+            login=guest_login,
+            password_hash=hash_password(secrets.token_urlsafe(24)),
+            role="guest",
+        )
+        db.add(user)
+        db.commit()
+        token, expires_in = create_access_token(user.id, user.login, user.role)
+        return SessionResponse(
+            access_token=token,
+            expires_in=expires_in,
+            user_id=user.id,
+            login=user.login,
+            role=user.role,
+            sample_only=True,
+        )
+
+    if not payload.login or not payload.password:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "error_code": "MISSING_CREDENTIALS",
+                "message": "Both login and password are required to sign in.",
+                "request_id": req_id,
+            },
+        )
+
+    normalized_login = payload.login.strip().lower()
+    user = db.scalar(select(User).where(User.login == normalized_login))
+    if user is None or user.role == "guest" or not verify_password(payload.password, user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={
+                "error_code": "INVALID_CREDENTIALS",
+                "message": "Invalid email or password.",
+                "request_id": req_id,
+            },
+        )
+
+    token, expires_in = create_access_token(user.id, user.login, user.role)
+    return SessionResponse(
+        access_token=token,
+        expires_in=expires_in,
+        user_id=user.id,
+        login=user.login,
+        role=user.role,
+        sample_only=False,
+    )

@@ -1,0 +1,906 @@
+{
+  "seed": 20261228,
+  "total": 100,
+  "cases": [
+    {
+      "case_id": "EVAL-001",
+      "file": "EVAL-001.jsonl",
+      "service": "auth-gateway",
+      "window_start": "2026-12-20T08:00:00Z",
+      "window_end": "2026-12-20T08:05:00Z",
+      "expected_label": "rate_limit",
+      "note": "variant=0"
+    },
+    {
+      "case_id": "EVAL-002",
+      "file": "EVAL-002.jsonl",
+      "service": "auth-gateway",
+      "window_start": "2026-12-20T09:00:00Z",
+      "window_end": "2026-12-20T09:05:00Z",
+      "expected_label": "rate_limit",
+      "note": "variant=1"
+    },
+    {
+      "case_id": "EVAL-003",
+      "file": "EVAL-003.jsonl",
+      "service": "billing-api",
+      "window_start": "2026-12-20T10:00:00Z",
+      "window_end": "2026-12-20T10:05:00Z",
+      "expected_label": "rate_limit",
+      "note": "variant=2"
+    },
+    {
+      "case_id": "EVAL-004",
+      "file": "EVAL-004.jsonl",
+      "service": "search-svc",
+      "window_start": "2026-12-20T11:00:00Z",
+      "window_end": "2026-12-20T11:05:00Z",
+      "expected_label": "rate_limit",
+      "note": "variant=3"
+    },
+    {
+      "case_id": "EVAL-005",
+      "file": "EVAL-005.jsonl",
+      "service": "search-svc",
+      "window_start": "2026-12-20T12:00:00Z",
+      "window_end": "2026-12-20T12:05:00Z",
+      "expected_label": "rate_limit",
+      "note": "variant=4"
+    },
+    {
+      "case_id": "EVAL-006",
+      "file": "EVAL-006.jsonl",
+      "service": "support-bot",
+      "window_start": "2026-12-20T13:00:00Z",
+      "window_end": "2026-12-20T13:05:00Z",
+      "expected_label": "rate_limit",
+      "note": "variant=5"
+    },
+    {
+      "case_id": "EVAL-007",
+      "file": "EVAL-007.jsonl",
+      "service": "billing-api",
+      "window_start": "2026-12-20T14:00:00Z",
+      "window_end": "2026-12-20T14:05:00Z",
+      "expected_label": "rate_limit",
+      "note": "variant=6"
+    },
+    {
+      "case_id": "EVAL-008",
+      "file": "EVAL-008.jsonl",
+      "service": "support-bot",
+      "window_start": "2026-12-20T15:00:00Z",
+      "window_end": "2026-12-20T15:05:00Z",
+      "expected_label": "rate_limit",
+      "note": "variant=7"
+    },
+    {
+      "case_id": "EVAL-009",
+      "file": "EVAL-009.jsonl",
+      "service": "support-bot",
+      "window_start": "2026-12-20T16:00:00Z",
+      "window_end": "2026-12-20T16:05:00Z",
+      "expected_label": "rate_limit",
+      "note": "variant=8"
+    },
+    {
+      "case_id": "EVAL-010",
+      "file": "EVAL-010.jsonl",
+      "service": "checkout-bot",
+      "window_start": "2026-12-20T17:00:00Z",
+      "window_end": "2026-12-20T17:05:00Z",
+      "expected_label": "rate_limit",
+      "note": "variant=9"
+    },
+    {
+      "case_id": "EVAL-011",
+      "file": "EVAL-011.jsonl",
+      "service": "search-svc",
+      "window_start": "2026-12-20T18:00:00Z",
+      "window_end": "2026-12-20T18:05:00Z",
+      "expected_label": "auth_rejected",
+      "note": "variant=0"
+    },
+    {
+      "case_id": "EVAL-012",
+      "file": "EVAL-012.jsonl",
+      "service": "auth-gateway",
+      "window_start": "2026-12-20T19:00:00Z",
+      "window_end": "2026-12-20T19:05:00Z",
+      "expected_label": "auth_rejected",
+      "note": "variant=1"
+    },
+    {
+      "case_id": "EVAL-013",
+      "file": "EVAL-013.jsonl",
+      "service": "support-bot",
+      "window_start": "2026-12-20T20:00:00Z",
+      "window_end": "2026-12-20T20:05:00Z",
+      "expected_label": "auth_rejected",
+      "note": "variant=2"
+    },
+    {
+      "case_id": "EVAL-014",
+      "file": "EVAL-014.jsonl",
+      "service": "auth-gateway",
+      "window_start": "2026-12-20T21:00:00Z",
+      "window_end": "2026-12-20T21:05:00Z",
+      "expected_label": "auth_rejected",
+      "note": "variant=3"
+    },
+    {
+      "case_id": "EVAL-015",
+      "file": "EVAL-015.jsonl",
+      "service": "search-svc",
+      "window_start": "2026-12-20T22:00:00Z",
+      "window_end": "2026-12-20T22:05:00Z",
+      "expected_label": "auth_rejected",
+      "note": "variant=4"
+    },
+    {
+      "case_id": "EVAL-016",
+      "file": "EVAL-016.jsonl",
+      "service": "search-svc",
+      "window_start": "2026-12-20T23:00:00Z",
+      "window_end": "2026-12-20T23:05:00Z",
+      "expected_label": "auth_rejected",
+      "note": "variant=5"
+    },
+    {
+      "case_id": "EVAL-017",
+      "file": "EVAL-017.jsonl",
+      "service": "billing-api",
+      "window_start": "2026-12-21T00:00:00Z",
+      "window_end": "2026-12-21T00:05:00Z",
+      "expected_label": "auth_rejected",
+      "note": "variant=6"
+    },
+    {
+      "case_id": "EVAL-018",
+      "file": "EVAL-018.jsonl",
+      "service": "billing-api",
+      "window_start": "2026-12-21T01:00:00Z",
+      "window_end": "2026-12-21T01:05:00Z",
+      "expected_label": "auth_rejected",
+      "note": "variant=7"
+    },
+    {
+      "case_id": "EVAL-019",
+      "file": "EVAL-019.jsonl",
+      "service": "support-bot",
+      "window_start": "2026-12-21T02:00:00Z",
+      "window_end": "2026-12-21T02:05:00Z",
+      "expected_label": "auth_rejected",
+      "note": "variant=8"
+    },
+    {
+      "case_id": "EVAL-020",
+      "file": "EVAL-020.jsonl",
+      "service": "support-bot",
+      "window_start": "2026-12-21T03:00:00Z",
+      "window_end": "2026-12-21T03:05:00Z",
+      "expected_label": "auth_rejected",
+      "note": "variant=9"
+    },
+    {
+      "case_id": "EVAL-021",
+      "file": "EVAL-021.jsonl",
+      "service": "auth-gateway",
+      "window_start": "2026-12-21T04:00:00Z",
+      "window_end": "2026-12-21T04:05:00Z",
+      "expected_label": "upstream_503",
+      "note": "variant=0"
+    },
+    {
+      "case_id": "EVAL-022",
+      "file": "EVAL-022.jsonl",
+      "service": "support-bot",
+      "window_start": "2026-12-21T05:00:00Z",
+      "window_end": "2026-12-21T05:05:00Z",
+      "expected_label": "upstream_503",
+      "note": "variant=1"
+    },
+    {
+      "case_id": "EVAL-023",
+      "file": "EVAL-023.jsonl",
+      "service": "support-bot",
+      "window_start": "2026-12-21T06:00:00Z",
+      "window_end": "2026-12-21T06:05:00Z",
+      "expected_label": "upstream_503",
+      "note": "variant=2"
+    },
+    {
+      "case_id": "EVAL-024",
+      "file": "EVAL-024.jsonl",
+      "service": "support-bot",
+      "window_start": "2026-12-21T07:00:00Z",
+      "window_end": "2026-12-21T07:05:00Z",
+      "expected_label": "upstream_503",
+      "note": "variant=3"
+    },
+    {
+      "case_id": "EVAL-025",
+      "file": "EVAL-025.jsonl",
+      "service": "billing-api",
+      "window_start": "2026-12-21T08:00:00Z",
+      "window_end": "2026-12-21T08:05:00Z",
+      "expected_label": "upstream_503",
+      "note": "variant=4"
+    },
+    {
+      "case_id": "EVAL-026",
+      "file": "EVAL-026.jsonl",
+      "service": "support-bot",
+      "window_start": "2026-12-21T09:00:00Z",
+      "window_end": "2026-12-21T09:05:00Z",
+      "expected_label": "upstream_503",
+      "note": "variant=5"
+    },
+    {
+      "case_id": "EVAL-027",
+      "file": "EVAL-027.jsonl",
+      "service": "checkout-bot",
+      "window_start": "2026-12-21T10:00:00Z",
+      "window_end": "2026-12-21T10:05:00Z",
+      "expected_label": "upstream_503",
+      "note": "variant=6"
+    },
+    {
+      "case_id": "EVAL-028",
+      "file": "EVAL-028.jsonl",
+      "service": "search-svc",
+      "window_start": "2026-12-21T11:00:00Z",
+      "window_end": "2026-12-21T11:05:00Z",
+      "expected_label": "upstream_503",
+      "note": "variant=7"
+    },
+    {
+      "case_id": "EVAL-029",
+      "file": "EVAL-029.jsonl",
+      "service": "billing-api",
+      "window_start": "2026-12-21T12:00:00Z",
+      "window_end": "2026-12-21T12:05:00Z",
+      "expected_label": "upstream_503",
+      "note": "variant=8"
+    },
+    {
+      "case_id": "EVAL-030",
+      "file": "EVAL-030.jsonl",
+      "service": "auth-gateway",
+      "window_start": "2026-12-21T13:00:00Z",
+      "window_end": "2026-12-21T13:05:00Z",
+      "expected_label": "upstream_503",
+      "note": "variant=9"
+    },
+    {
+      "case_id": "EVAL-031",
+      "file": "EVAL-031.jsonl",
+      "service": "support-bot",
+      "window_start": "2026-12-21T14:00:00Z",
+      "window_end": "2026-12-21T14:05:00Z",
+      "expected_label": "request_timeout",
+      "note": "variant=0"
+    },
+    {
+      "case_id": "EVAL-032",
+      "file": "EVAL-032.jsonl",
+      "service": "search-svc",
+      "window_start": "2026-12-21T15:00:00Z",
+      "window_end": "2026-12-21T15:05:00Z",
+      "expected_label": "request_timeout",
+      "note": "variant=1"
+    },
+    {
+      "case_id": "EVAL-033",
+      "file": "EVAL-033.jsonl",
+      "service": "support-bot",
+      "window_start": "2026-12-21T16:00:00Z",
+      "window_end": "2026-12-21T16:05:00Z",
+      "expected_label": "request_timeout",
+      "note": "variant=2"
+    },
+    {
+      "case_id": "EVAL-034",
+      "file": "EVAL-034.jsonl",
+      "service": "auth-gateway",
+      "window_start": "2026-12-21T17:00:00Z",
+      "window_end": "2026-12-21T17:05:00Z",
+      "expected_label": "request_timeout",
+      "note": "variant=3"
+    },
+    {
+      "case_id": "EVAL-035",
+      "file": "EVAL-035.jsonl",
+      "service": "support-bot",
+      "window_start": "2026-12-21T18:00:00Z",
+      "window_end": "2026-12-21T18:05:00Z",
+      "expected_label": "request_timeout",
+      "note": "variant=4"
+    },
+    {
+      "case_id": "EVAL-036",
+      "file": "EVAL-036.jsonl",
+      "service": "billing-api",
+      "window_start": "2026-12-21T19:00:00Z",
+      "window_end": "2026-12-21T19:05:00Z",
+      "expected_label": "request_timeout",
+      "note": "variant=5"
+    },
+    {
+      "case_id": "EVAL-037",
+      "file": "EVAL-037.jsonl",
+      "service": "auth-gateway",
+      "window_start": "2026-12-21T20:00:00Z",
+      "window_end": "2026-12-21T20:05:00Z",
+      "expected_label": "request_timeout",
+      "note": "variant=6"
+    },
+    {
+      "case_id": "EVAL-038",
+      "file": "EVAL-038.jsonl",
+      "service": "checkout-bot",
+      "window_start": "2026-12-21T21:00:00Z",
+      "window_end": "2026-12-21T21:05:00Z",
+      "expected_label": "request_timeout",
+      "note": "variant=7"
+    },
+    {
+      "case_id": "EVAL-039",
+      "file": "EVAL-039.jsonl",
+      "service": "search-svc",
+      "window_start": "2026-12-21T22:00:00Z",
+      "window_end": "2026-12-21T22:05:00Z",
+      "expected_label": "request_timeout",
+      "note": "variant=8"
+    },
+    {
+      "case_id": "EVAL-040",
+      "file": "EVAL-040.jsonl",
+      "service": "billing-api",
+      "window_start": "2026-12-21T23:00:00Z",
+      "window_end": "2026-12-21T23:05:00Z",
+      "expected_label": "request_timeout",
+      "note": "variant=9"
+    },
+    {
+      "case_id": "EVAL-041",
+      "file": "EVAL-041.jsonl",
+      "service": "support-bot",
+      "window_start": "2026-12-22T00:00:00Z",
+      "window_end": "2026-12-22T00:05:00Z",
+      "expected_label": "dns_name_error",
+      "note": "variant=0"
+    },
+    {
+      "case_id": "EVAL-042",
+      "file": "EVAL-042.jsonl",
+      "service": "search-svc",
+      "window_start": "2026-12-22T01:00:00Z",
+      "window_end": "2026-12-22T01:05:00Z",
+      "expected_label": "dns_name_error",
+      "note": "variant=1"
+    },
+    {
+      "case_id": "EVAL-043",
+      "file": "EVAL-043.jsonl",
+      "service": "search-svc",
+      "window_start": "2026-12-22T02:00:00Z",
+      "window_end": "2026-12-22T02:05:00Z",
+      "expected_label": "dns_name_error",
+      "note": "variant=2"
+    },
+    {
+      "case_id": "EVAL-044",
+      "file": "EVAL-044.jsonl",
+      "service": "billing-api",
+      "window_start": "2026-12-22T03:00:00Z",
+      "window_end": "2026-12-22T03:05:00Z",
+      "expected_label": "dns_name_error",
+      "note": "variant=3"
+    },
+    {
+      "case_id": "EVAL-045",
+      "file": "EVAL-045.jsonl",
+      "service": "checkout-bot",
+      "window_start": "2026-12-22T04:00:00Z",
+      "window_end": "2026-12-22T04:05:00Z",
+      "expected_label": "dns_name_error",
+      "note": "variant=4"
+    },
+    {
+      "case_id": "EVAL-046",
+      "file": "EVAL-046.jsonl",
+      "service": "billing-api",
+      "window_start": "2026-12-22T05:00:00Z",
+      "window_end": "2026-12-22T05:05:00Z",
+      "expected_label": "dns_name_error",
+      "note": "variant=5"
+    },
+    {
+      "case_id": "EVAL-047",
+      "file": "EVAL-047.jsonl",
+      "service": "auth-gateway",
+      "window_start": "2026-12-22T06:00:00Z",
+      "window_end": "2026-12-22T06:05:00Z",
+      "expected_label": "dns_name_error",
+      "note": "variant=6"
+    },
+    {
+      "case_id": "EVAL-048",
+      "file": "EVAL-048.jsonl",
+      "service": "auth-gateway",
+      "window_start": "2026-12-22T07:00:00Z",
+      "window_end": "2026-12-22T07:05:00Z",
+      "expected_label": "dns_name_error",
+      "note": "variant=7"
+    },
+    {
+      "case_id": "EVAL-049",
+      "file": "EVAL-049.jsonl",
+      "service": "support-bot",
+      "window_start": "2026-12-22T08:00:00Z",
+      "window_end": "2026-12-22T08:05:00Z",
+      "expected_label": "dns_name_error",
+      "note": "variant=8"
+    },
+    {
+      "case_id": "EVAL-050",
+      "file": "EVAL-050.jsonl",
+      "service": "billing-api",
+      "window_start": "2026-12-22T09:00:00Z",
+      "window_end": "2026-12-22T09:05:00Z",
+      "expected_label": "dns_name_error",
+      "note": "variant=9"
+    },
+    {
+      "case_id": "EVAL-051",
+      "file": "EVAL-051.jsonl",
+      "service": "support-bot",
+      "window_start": "2026-12-22T10:00:00Z",
+      "window_end": "2026-12-22T10:05:00Z",
+      "expected_label": "tcp_refused",
+      "note": "variant=0"
+    },
+    {
+      "case_id": "EVAL-052",
+      "file": "EVAL-052.jsonl",
+      "service": "support-bot",
+      "window_start": "2026-12-22T11:00:00Z",
+      "window_end": "2026-12-22T11:05:00Z",
+      "expected_label": "tcp_refused",
+      "note": "variant=1"
+    },
+    {
+      "case_id": "EVAL-053",
+      "file": "EVAL-053.jsonl",
+      "service": "support-bot",
+      "window_start": "2026-12-22T12:00:00Z",
+      "window_end": "2026-12-22T12:05:00Z",
+      "expected_label": "tcp_refused",
+      "note": "variant=2"
+    },
+    {
+      "case_id": "EVAL-054",
+      "file": "EVAL-054.jsonl",
+      "service": "auth-gateway",
+      "window_start": "2026-12-22T13:00:00Z",
+      "window_end": "2026-12-22T13:05:00Z",
+      "expected_label": "tcp_refused",
+      "note": "variant=3"
+    },
+    {
+      "case_id": "EVAL-055",
+      "file": "EVAL-055.jsonl",
+      "service": "search-svc",
+      "window_start": "2026-12-22T14:00:00Z",
+      "window_end": "2026-12-22T14:05:00Z",
+      "expected_label": "tcp_refused",
+      "note": "variant=4"
+    },
+    {
+      "case_id": "EVAL-056",
+      "file": "EVAL-056.jsonl",
+      "service": "search-svc",
+      "window_start": "2026-12-22T15:00:00Z",
+      "window_end": "2026-12-22T15:05:00Z",
+      "expected_label": "tcp_refused",
+      "note": "variant=5"
+    },
+    {
+      "case_id": "EVAL-057",
+      "file": "EVAL-057.jsonl",
+      "service": "search-svc",
+      "window_start": "2026-12-22T16:00:00Z",
+      "window_end": "2026-12-22T16:05:00Z",
+      "expected_label": "tcp_refused",
+      "note": "variant=6"
+    },
+    {
+      "case_id": "EVAL-058",
+      "file": "EVAL-058.jsonl",
+      "service": "support-bot",
+      "window_start": "2026-12-22T17:00:00Z",
+      "window_end": "2026-12-22T17:05:00Z",
+      "expected_label": "tcp_refused",
+      "note": "variant=7"
+    },
+    {
+      "case_id": "EVAL-059",
+      "file": "EVAL-059.jsonl",
+      "service": "checkout-bot",
+      "window_start": "2026-12-22T18:00:00Z",
+      "window_end": "2026-12-22T18:05:00Z",
+      "expected_label": "tcp_refused",
+      "note": "variant=8"
+    },
+    {
+      "case_id": "EVAL-060",
+      "file": "EVAL-060.jsonl",
+      "service": "support-bot",
+      "window_start": "2026-12-22T19:00:00Z",
+      "window_end": "2026-12-22T19:05:00Z",
+      "expected_label": "tcp_refused",
+      "note": "variant=9"
+    },
+    {
+      "case_id": "EVAL-061",
+      "file": "EVAL-061.jsonl",
+      "service": "search-svc",
+      "window_start": "2026-12-22T20:00:00Z",
+      "window_end": "2026-12-22T20:05:00Z",
+      "expected_label": "tls_cert_error",
+      "note": "variant=0"
+    },
+    {
+      "case_id": "EVAL-062",
+      "file": "EVAL-062.jsonl",
+      "service": "billing-api",
+      "window_start": "2026-12-22T21:00:00Z",
+      "window_end": "2026-12-22T21:05:00Z",
+      "expected_label": "tls_cert_error",
+      "note": "variant=1"
+    },
+    {
+      "case_id": "EVAL-063",
+      "file": "EVAL-063.jsonl",
+      "service": "billing-api",
+      "window_start": "2026-12-22T22:00:00Z",
+      "window_end": "2026-12-22T22:05:00Z",
+      "expected_label": "tls_cert_error",
+      "note": "variant=2"
+    },
+    {
+      "case_id": "EVAL-064",
+      "file": "EVAL-064.jsonl",
+      "service": "billing-api",
+      "window_start": "2026-12-22T23:00:00Z",
+      "window_end": "2026-12-22T23:05:00Z",
+      "expected_label": "tls_cert_error",
+      "note": "variant=3"
+    },
+    {
+      "case_id": "EVAL-065",
+      "file": "EVAL-065.jsonl",
+      "service": "billing-api",
+      "window_start": "2026-12-23T00:00:00Z",
+      "window_end": "2026-12-23T00:05:00Z",
+      "expected_label": "tls_cert_error",
+      "note": "variant=4"
+    },
+    {
+      "case_id": "EVAL-066",
+      "file": "EVAL-066.jsonl",
+      "service": "billing-api",
+      "window_start": "2026-12-23T01:00:00Z",
+      "window_end": "2026-12-23T01:05:00Z",
+      "expected_label": "tls_cert_error",
+      "note": "variant=5"
+    },
+    {
+      "case_id": "EVAL-067",
+      "file": "EVAL-067.jsonl",
+      "service": "auth-gateway",
+      "window_start": "2026-12-23T02:00:00Z",
+      "window_end": "2026-12-23T02:05:00Z",
+      "expected_label": "tls_cert_error",
+      "note": "variant=6"
+    },
+    {
+      "case_id": "EVAL-068",
+      "file": "EVAL-068.jsonl",
+      "service": "support-bot",
+      "window_start": "2026-12-23T03:00:00Z",
+      "window_end": "2026-12-23T03:05:00Z",
+      "expected_label": "tls_cert_error",
+      "note": "variant=7"
+    },
+    {
+      "case_id": "EVAL-069",
+      "file": "EVAL-069.jsonl",
+      "service": "auth-gateway",
+      "window_start": "2026-12-23T04:00:00Z",
+      "window_end": "2026-12-23T04:05:00Z",
+      "expected_label": "tls_cert_error",
+      "note": "variant=8"
+    },
+    {
+      "case_id": "EVAL-070",
+      "file": "EVAL-070.jsonl",
+      "service": "search-svc",
+      "window_start": "2026-12-23T05:00:00Z",
+      "window_end": "2026-12-23T05:05:00Z",
+      "expected_label": "tls_cert_error",
+      "note": "variant=9"
+    },
+    {
+      "case_id": "EVAL-071",
+      "file": "EVAL-071.jsonl",
+      "service": "auth-gateway",
+      "window_start": "2026-12-23T06:00:00Z",
+      "window_end": "2026-12-23T06:05:00Z",
+      "expected_label": "db_pool_timeout",
+      "note": "variant=0"
+    },
+    {
+      "case_id": "EVAL-072",
+      "file": "EVAL-072.jsonl",
+      "service": "search-svc",
+      "window_start": "2026-12-23T07:00:00Z",
+      "window_end": "2026-12-23T07:05:00Z",
+      "expected_label": "db_pool_timeout",
+      "note": "variant=1"
+    },
+    {
+      "case_id": "EVAL-073",
+      "file": "EVAL-073.jsonl",
+      "service": "checkout-bot",
+      "window_start": "2026-12-23T08:00:00Z",
+      "window_end": "2026-12-23T08:05:00Z",
+      "expected_label": "db_pool_timeout",
+      "note": "variant=2"
+    },
+    {
+      "case_id": "EVAL-074",
+      "file": "EVAL-074.jsonl",
+      "service": "billing-api",
+      "window_start": "2026-12-23T09:00:00Z",
+      "window_end": "2026-12-23T09:05:00Z",
+      "expected_label": "db_pool_timeout",
+      "note": "variant=3"
+    },
+    {
+      "case_id": "EVAL-075",
+      "file": "EVAL-075.jsonl",
+      "service": "auth-gateway",
+      "window_start": "2026-12-23T10:00:00Z",
+      "window_end": "2026-12-23T10:05:00Z",
+      "expected_label": "db_pool_timeout",
+      "note": "variant=4"
+    },
+    {
+      "case_id": "EVAL-076",
+      "file": "EVAL-076.jsonl",
+      "service": "auth-gateway",
+      "window_start": "2026-12-23T11:00:00Z",
+      "window_end": "2026-12-23T11:05:00Z",
+      "expected_label": "db_pool_timeout",
+      "note": "variant=5"
+    },
+    {
+      "case_id": "EVAL-077",
+      "file": "EVAL-077.jsonl",
+      "service": "search-svc",
+      "window_start": "2026-12-23T12:00:00Z",
+      "window_end": "2026-12-23T12:05:00Z",
+      "expected_label": "db_pool_timeout",
+      "note": "variant=6"
+    },
+    {
+      "case_id": "EVAL-078",
+      "file": "EVAL-078.jsonl",
+      "service": "billing-api",
+      "window_start": "2026-12-23T13:00:00Z",
+      "window_end": "2026-12-23T13:05:00Z",
+      "expected_label": "db_pool_timeout",
+      "note": "variant=7"
+    },
+    {
+      "case_id": "EVAL-079",
+      "file": "EVAL-079.jsonl",
+      "service": "billing-api",
+      "window_start": "2026-12-23T14:00:00Z",
+      "window_end": "2026-12-23T14:05:00Z",
+      "expected_label": "db_pool_timeout",
+      "note": "variant=8"
+    },
+    {
+      "case_id": "EVAL-080",
+      "file": "EVAL-080.jsonl",
+      "service": "billing-api",
+      "window_start": "2026-12-23T15:00:00Z",
+      "window_end": "2026-12-23T15:05:00Z",
+      "expected_label": "db_pool_timeout",
+      "note": "variant=9"
+    },
+    {
+      "case_id": "EVAL-081",
+      "file": "EVAL-081.jsonl",
+      "service": "search-svc",
+      "window_start": "2026-12-22T08:00:00Z",
+      "window_end": "2026-12-22T08:05:00Z",
+      "expected_label": "healthy",
+      "note": ""
+    },
+    {
+      "case_id": "EVAL-082",
+      "file": "EVAL-082.jsonl",
+      "service": "checkout-bot",
+      "window_start": "2026-12-22T09:00:00Z",
+      "window_end": "2026-12-22T09:05:00Z",
+      "expected_label": "healthy",
+      "note": ""
+    },
+    {
+      "case_id": "EVAL-083",
+      "file": "EVAL-083.jsonl",
+      "service": "search-svc",
+      "window_start": "2026-12-22T10:00:00Z",
+      "window_end": "2026-12-22T10:05:00Z",
+      "expected_label": "healthy",
+      "note": ""
+    },
+    {
+      "case_id": "EVAL-084",
+      "file": "EVAL-084.jsonl",
+      "service": "billing-api",
+      "window_start": "2026-12-22T11:00:00Z",
+      "window_end": "2026-12-22T11:05:00Z",
+      "expected_label": "healthy",
+      "note": ""
+    },
+    {
+      "case_id": "EVAL-085",
+      "file": "EVAL-085.jsonl",
+      "service": "checkout-bot",
+      "window_start": "2026-12-22T12:00:00Z",
+      "window_end": "2026-12-22T12:05:00Z",
+      "expected_label": "healthy",
+      "note": ""
+    },
+    {
+      "case_id": "EVAL-086",
+      "file": "EVAL-086.jsonl",
+      "service": "billing-api",
+      "window_start": "2026-12-22T13:00:00Z",
+      "window_end": "2026-12-22T13:05:00Z",
+      "expected_label": "healthy",
+      "note": ""
+    },
+    {
+      "case_id": "EVAL-087",
+      "file": "EVAL-087.jsonl",
+      "service": "support-bot",
+      "window_start": "2026-12-22T14:00:00Z",
+      "window_end": "2026-12-22T14:05:00Z",
+      "expected_label": "healthy",
+      "note": ""
+    },
+    {
+      "case_id": "EVAL-088",
+      "file": "EVAL-088.jsonl",
+      "service": "checkout-bot",
+      "window_start": "2026-12-22T15:00:00Z",
+      "window_end": "2026-12-22T15:05:00Z",
+      "expected_label": "healthy",
+      "note": ""
+    },
+    {
+      "case_id": "EVAL-089",
+      "file": "EVAL-089.jsonl",
+      "service": "billing-api",
+      "window_start": "2026-12-22T16:00:00Z",
+      "window_end": "2026-12-22T16:05:00Z",
+      "expected_label": "healthy",
+      "note": ""
+    },
+    {
+      "case_id": "EVAL-090",
+      "file": "EVAL-090.jsonl",
+      "service": "checkout-bot",
+      "window_start": "2026-12-22T17:00:00Z",
+      "window_end": "2026-12-22T17:05:00Z",
+      "expected_label": "healthy",
+      "note": ""
+    },
+    {
+      "case_id": "EVAL-091",
+      "file": "EVAL-091.jsonl",
+      "service": "support-bot",
+      "window_start": "2026-12-24T08:00:00Z",
+      "window_end": "2026-12-24T08:05:00Z",
+      "expected_label": "inconclusive",
+      "note": ""
+    },
+    {
+      "case_id": "EVAL-092",
+      "file": "EVAL-092.jsonl",
+      "service": "billing-api",
+      "window_start": "2026-12-24T09:00:00Z",
+      "window_end": "2026-12-24T09:05:00Z",
+      "expected_label": "inconclusive",
+      "note": ""
+    },
+    {
+      "case_id": "EVAL-093",
+      "file": "EVAL-093.jsonl",
+      "service": "search-svc",
+      "window_start": "2026-12-24T10:00:00Z",
+      "window_end": "2026-12-24T10:05:00Z",
+      "expected_label": "inconclusive",
+      "note": ""
+    },
+    {
+      "case_id": "EVAL-094",
+      "file": "EVAL-094.jsonl",
+      "service": "support-bot",
+      "window_start": "2026-12-24T11:00:00Z",
+      "window_end": "2026-12-24T11:05:00Z",
+      "expected_label": "inconclusive",
+      "note": ""
+    },
+    {
+      "case_id": "EVAL-095",
+      "file": "EVAL-095.jsonl",
+      "service": "billing-api",
+      "window_start": "2026-12-24T12:00:00Z",
+      "window_end": "2026-12-24T12:05:00Z",
+      "expected_label": "inconclusive",
+      "note": ""
+    },
+    {
+      "case_id": "EVAL-096",
+      "file": "EVAL-096.jsonl",
+      "service": "billing-api",
+      "window_start": "2026-12-24T13:00:00Z",
+      "window_end": "2026-12-24T13:05:00Z",
+      "expected_label": "inconclusive",
+      "note": ""
+    },
+    {
+      "case_id": "EVAL-097",
+      "file": "EVAL-097.jsonl",
+      "service": "checkout-bot",
+      "window_start": "2026-12-24T14:00:00Z",
+      "window_end": "2026-12-24T14:05:00Z",
+      "expected_label": "inconclusive",
+      "note": ""
+    },
+    {
+      "case_id": "EVAL-098",
+      "file": "EVAL-098.jsonl",
+      "service": "auth-gateway",
+      "window_start": "2026-12-24T15:00:00Z",
+      "window_end": "2026-12-24T15:05:00Z",
+      "expected_label": "inconclusive",
+      "note": ""
+    },
+    {
+      "case_id": "EVAL-099",
+      "file": "EVAL-099.jsonl",
+      "service": "search-svc",
+      "window_start": "2026-12-24T16:00:00Z",
+      "window_end": "2026-12-24T16:05:00Z",
+      "expected_label": "inconclusive",
+      "note": ""
+    },
+    {
+      "case_id": "EVAL-100",
+      "file": "EVAL-100.jsonl",
+      "service": "billing-api",
+      "window_start": "2026-12-24T17:00:00Z",
+      "window_end": "2026-12-24T17:05:00Z",
+      "expected_label": "inconclusive",
+      "note": ""
+    }
+  ]
+}

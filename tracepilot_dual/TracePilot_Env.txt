@@ -1,0 +1,56 @@
+# TracePilot - local Windows development without Docker.
+# The setup command creates .env and a random JWT secret on your own PC.
+# For manual setup, fill both empty secrets before starting. Keep .env private.
+APP_ENV=development
+LOG_LEVEL=INFO
+
+# Database
+DATABASE_URL=sqlite:///./data/tracepilot.db
+
+# Authentication
+JWT_SECRET=
+JWT_ISSUER=tracepilot-api
+JWT_AUDIENCE=tracepilot-web
+JWT_EXPIRE_MINUTES=60
+
+# Uploads, worker and retention
+UPLOAD_MODE=private
+MAX_LOG_BYTES=10485760
+MAX_LOG_ROWS=50000
+MAX_PCAP_BYTES=25165824
+MAX_PCAP_PACKETS=100000
+MAX_ACTIVE_CASES_PER_OWNER=2
+JOB_LEASE_SECONDS=15
+JOB_HEARTBEAT_SECONDS=5
+JOB_DEADLINE_SECONDS=60
+RAW_RETENTION_HOURS=24
+CASE_RETENTION_DAYS=7
+DELETE_PURGE_MINUTES=15
+
+# Paths
+PRIVATE_STORAGE_DIR=./data/private_uploads
+RUNBOOKS_DIR=./runbooks
+SAMPLES_DIR=./samples/data
+CHROMA_PERSIST_DIR=./data/chroma_data
+
+# Browser
+CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000
+VITE_API_BASE_URL=http://localhost:8000/api/v1
+
+# Default provider. The Python router handles comparison separately.
+AI_ENABLED=true
+AI_PROVIDER=ollama
+AI_TIMEOUT_SECONDS=25
+
+# Local inference
+OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_MODEL=llama3.2
+
+# Retrieval
+EMBEDDING_MODEL=all-MiniLM-L6-v2
+RAG_MIN_SIMILARITY=0.35
+
+# Groq is for built-in synthetic samples only. Keep this key server-side.
+GROQ_ENABLED=true
+GROQ_API_KEY=
+GROQ_MODEL=openai/gpt-oss-20b

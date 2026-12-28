@@ -1,0 +1,17 @@
+{"ts":"2026-12-20T17:00:11Z","service":"checkout-bot","attempt_id":"e-009-000","latency_ms":403,"peer":"api.example","status":429,"retry_after_s":30}
+{"ts":"2026-12-20T17:00:26Z","service":"checkout-bot","attempt_id":"e-009-001","latency_ms":883,"peer":"api.example","status":429,"retry_after_s":30}
+{"ts":"2026-12-20T17:03:15Z","service":"checkout-bot","attempt_id":"e-009-002","latency_ms":348,"peer":"api.example","status":429,"retry_after_s":30}
+{"ts":"2026-12-20T17:01:37Z","service":"checkout-bot","attempt_id":"e-009-003","latency_ms":229,"peer":"api.example","status":429,"retry_after_s":30}
+{"ts":"2026-12-20T17:01:17Z","service":"checkout-bot","attempt_id":"e-009-004","latency_ms":851,"peer":"api.example","status":429,"retry_after_s":30}
+{"ts":"2026-12-20T17:01:34Z","service":"checkout-bot","attempt_id":"e-009-005","latency_ms":165,"peer":"api.example","status":429,"retry_after_s":30}
+{"ts":"2026-12-20T17:00:39Z","service":"checkout-bot","attempt_id":"e-009-006","latency_ms":313,"peer":"api.example","error_code":"CERT_VERIFY_FAILED"}
+{"ts":"2026-12-20T17:00:26Z","service":"checkout-bot","attempt_id":"e-009-007","latency_ms":473,"peer":"api.example","status":200}
+{"ts":"2026-12-20T17:03:07Z","service":"checkout-bot","attempt_id":"e-009-008","latency_ms":444,"peer":"api.example","status":200}
+{"ts":"2026-12-20T17:00:36Z","service":"checkout-bot","attempt_id":"e-009-009","latency_ms":376,"peer":"api.example","status":200}
+{"ts":"2026-12-20T17:03:32Z","service":"checkout-bot","attempt_id":"e-009-010","latency_ms":399,"peer":"api.example","status":200}
+{"ts":"2026-12-20T17:02:10Z","service":"checkout-bot","attempt_id":"e-009-011","latency_ms":696,"peer":"api.example","status":200}
+{"ts":"2026-12-20T17:00:17Z","service":"checkout-bot","attempt_id":"e-009-012","latency_ms":648,"peer":"api.example","status":200}
+{"ts":"2026-12-20T17:04:42Z","service":"checkout-bot","attempt_id":"e-009-013","latency_ms":851,"peer":"api.example","status":200}
+{"ts":"2026-12-20T17:03:42Z","service":"checkout-bot","attempt_id":"e-009-014","latency_ms":519,"peer":"api.example","status":200}
+{"ts":"2026-12-20T17:00:50Z","service":"checkout-bot","attempt_id":"e-009-015","latency_ms":799,"peer":"api.example","status":200}
+{"ts":"2026-12-20T17:00:11Z","service":"checkout-bot","attempt_id":"e-009-000","latency_ms":403,"peer":"api.example","status":429,"retry_after_s":30}
