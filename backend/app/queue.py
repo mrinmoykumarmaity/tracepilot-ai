@@ -20,6 +20,11 @@ def _utc(dt: datetime) -> datetime:
     return dt.astimezone(timezone.utc)
 
 
+def compute_backoff_seconds(tries: int, base_s: float = 2.0, cap_s: float = 15.0) -> float:
+    """Bounded exponential backoff delay between retry attempts (e.g. 2s, 4s, ..., 15s)."""
+    return min(cap_s, base_s * (2 ** max(0, tries - 1)))
+
+
 def count_active_cases_for_owner(db: Session, owner_id: str) -> int:
     stmt = (
         select(Job.case_id)

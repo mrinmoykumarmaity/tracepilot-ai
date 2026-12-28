@@ -474,3 +474,42 @@ export interface AnalyticsProviderPerf {
   }[];
   total_calls: number;
 }
+
+export interface SystemHealthResponse {
+  status: 'healthy' | 'degraded';
+  uptime_seconds: number;
+  app_env: string;
+  upload_mode: string;
+  api: { healthy: boolean; version: string };
+  database: { healthy: boolean; dialect: string; latency_ms: number };
+  worker: { source: string; healthy: boolean; heartbeat_age_s: number | null; running_jobs?: number };
+  ai_providers: {
+    ai_enabled: boolean;
+    ollama_reachable: boolean;
+    ollama_model: string | null;
+    groq_enabled: boolean;
+    groq_reachable: boolean;
+    groq_model: string | null;
+    total_calls: number;
+    fallback_calls: number;
+    fallback_rate_pct: number;
+  };
+  chromadb: {
+    installed: boolean;
+    ready: boolean;
+    collection: string;
+    chunk_count: number;
+    embedding_backend: string;
+    reason: string | null;
+  };
+  ml_model: {
+    available: boolean;
+    version: string | null;
+    algorithm: string;
+    decision_threshold: number | null;
+  };
+  queue: { queued: number; running: number; completed: number; failed: number };
+  latency_ms: { sample_size: number; avg_ms: number | null; p50_ms: number | null; p95_ms: number | null };
+  disk: { total_gb: number | null; used_gb: number | null; free_gb: number | null; used_pct: number | null; healthy: boolean };
+  recent_failures: { case_id: string; service: string; error_code: string; completed_at: string | null }[];
+}

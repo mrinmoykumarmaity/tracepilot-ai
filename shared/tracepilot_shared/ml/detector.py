@@ -29,6 +29,7 @@ class AnomalyDetector:
         self.model_version = str(bundle["model_version"]) if bundle else None
         self.algorithm = str(bundle.get("algorithm", "IsolationForest")) if bundle else "IsolationForest"
         self.decision_threshold = float((bundle or {}).get("thresholds", {}).get("decision_threshold", 0.0))
+        self.pattern_gate = bool((bundle or {}).get("pattern_gate", False))
 
     def score_feature_frame(self, feature_df) -> list[dict[str, Any]]:
         """Score a feature DataFrame and return per-row anomaly flag, raw score, severity, and patterns."""
@@ -38,27 +39,28 @@ class AnomalyDetector:
 
         scaler = self.bundle["scaler"]  # type: ignore[index]
         model = self.bundle["model"]  # type: ignore[index]
-        X_scaled = scaler.transform(clean[FEATURE_NAMES].to_numpy(dtype=float))
+        feature_cols = list(self.bundle.get("feature_names") or FEATURE_NAMES)  # type: ignore[union-attr]
+        X_scaled = scaler.transform(clean[feature_cols].to_numpy(dtype=float))
         raw_scores = model.decision_function(X_scaled)
 
         results: list[dict[str, Any]] = []
         for idx in range(len(clean)):
             row_feats = {col: round(float(clean.iloc[idx][col]), 4) for col in FEATURE_NAMES}
             score = round(float(raw_scores[idx]), 4)
-            is_anom = bool(score < self.decision_threshold)
+            patterns = detect_anomaly_patterns(row_feats) if score < self.decision_threshold else []
+            is_anom = bool(score < self.decision_threshold and (len(patterns) > 0 if self.pattern_gate else True))
             sev = classify_anomaly_severity(
                 is_anomaly=is_anom,
                 score=score,
                 threshold=self.decision_threshold,
                 features=row_feats,
             )
-            patterns = detect_anomaly_patterns(row_feats) if is_anom else []
             results.append(
                 {
                     "anomaly_flag": is_anom,
                     "anomaly_score": score,
                     "severity": sev,
-                    "patterns": patterns,
+                    "patterns": patterns if is_anom else [],
                     "features": row_feats,
                 }
             )

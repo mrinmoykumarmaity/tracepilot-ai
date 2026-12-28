@@ -28,6 +28,7 @@ const NewInvestigationPage = lazy(() => import('./pages/NewInvestigationPage').t
 const CaseDetailPage = lazy(() => import('./pages/CaseDetailPage').then((m) => ({ default: m.CaseDetailPage })));
 const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })));
 const AISettingsPage = lazy(() => import('./pages/AISettingsPage').then((m) => ({ default: m.AISettingsPage })));
+const SystemHealthPage = lazy(() => import('./pages/SystemHealthPage').then((m) => ({ default: m.SystemHealthPage })));
 
 function AppInner() {
   const [route, setRoute] = useState<NavRoute>('workspace');
@@ -309,6 +310,17 @@ function AppInner() {
               status={aiStatus}
               statusLoading={aiStatusLoading}
               onRefreshStatus={refreshAIStatus}
+            />
+          )}
+
+          {route === 'system-health' && (
+            <SystemHealthPage
+              session={session}
+              onGoLogin={() => setRoute('login')}
+              onOpenCase={(cid) => {
+                setActiveCaseId(cid);
+                setRoute('detail');
+              }}
             />
           )}
 

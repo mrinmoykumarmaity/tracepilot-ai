@@ -17,6 +17,7 @@ import type {
   RAGSearchResponse,
   SampleItem,
   SessionInfo,
+  SystemHealthResponse,
   VerifiedReport,
 } from './types';
 
@@ -318,5 +319,10 @@ export async function fetchAnalyticsProviderPerf(token: string, scope: 'all' | '
 
 export async function fetchHistoricalComparison(token: string, caseId: string): Promise<HistoricalComparison> {
   const resp = await authFetch(`/analytics/historical-comparison/${encodeURIComponent(caseId)}`, token);
+  return resp.json();
+}
+
+export async function fetchSystemHealth(token: string): Promise<SystemHealthResponse> {
+  const resp = await authFetch('/monitoring/health', token);
   return resp.json();
 }

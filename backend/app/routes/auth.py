@@ -13,11 +13,25 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.models import User
+from app.rate_limit import auth_limiter, enforce_rate_limit
 from app.security import create_access_token, hash_password, verify_password
 
 router = APIRouter(prefix="/sessions", tags=["auth"])
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_COMMON_WEAK_PASSWORDS = frozenset(
+    {"password", "password123", "12345678", "123456789", "qwerty123", "letmein123", "admin123", "tracepilot"}
+)
+
+
+def _validate_password_strength(pw: str) -> str | None:
+    if len(pw) < 8:
+        return "Password must be at least 8 characters long."
+    if pw.strip().lower() in _COMMON_WEAK_PASSWORDS:
+        return "Password is too common. Choose a stronger password."
+    if not re.search(r"[A-Za-z]", pw) or not re.search(r"\d", pw):
+        return "Password must include at least one letter and one number."
+    return None
 
 
 class SessionRequest(BaseModel):
@@ -47,6 +61,7 @@ class SessionResponse(BaseModel):
 
 @router.post("/register", response_model=SessionResponse, status_code=status.HTTP_201_CREATED)
 def register_user(payload: RegisterRequest, request: Request, db: Session = Depends(get_db)):
+    enforce_rate_limit(request, auth_limiter, key_suffix="register")
     req_id = getattr(request.state, "request_id", "unknown")
     normalized_login = payload.login.strip().lower()
     if not _EMAIL_RE.match(normalized_login):
@@ -55,6 +70,16 @@ def register_user(payload: RegisterRequest, request: Request, db: Session = Depe
             detail={
                 "error_code": "INVALID_EMAIL",
                 "message": "Enter a valid email address.",
+                "request_id": req_id,
+            },
+        )
+    pw_err = _validate_password_strength(payload.password)
+    if pw_err is not None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "error_code": "WEAK_PASSWORD",
+                "message": pw_err,
                 "request_id": req_id,
             },
         )
@@ -90,6 +115,7 @@ def register_user(payload: RegisterRequest, request: Request, db: Session = Depe
 
 @router.post("", response_model=SessionResponse)
 def create_session(payload: SessionRequest, request: Request, db: Session = Depends(get_db)):
+    enforce_rate_limit(request, auth_limiter, key_suffix=payload.mode)
     req_id = getattr(request.state, "request_id", "unknown")
 
     if payload.mode == "guest":

@@ -178,6 +178,21 @@ def run_e2e() -> dict:
         page.set_viewport_size({"width": 1440, "height": 900})
         results["analytics_page_ok"] = True
 
+        # 8.75 System Health page (desktop + mobile)
+        page.get_by_role("button", name="System Health", exact=True).first.click()
+        page.wait_for_selector("text=System Health & Reliability", timeout=15000)
+        page.wait_for_selector("text=Queue Depth", timeout=15000)
+        page.wait_for_selector("text=Disk Space", timeout=15000)
+        page.wait_for_timeout(800)
+        page.screenshot(path=str(SHOTS_DIR / "08_system_health_desktop.png"), full_page=True)
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.wait_for_timeout(400)
+        sh_ov = page.evaluate("() => ({scrollW: document.documentElement.scrollWidth, innerW: window.innerWidth})")
+        results["system_health_mobile_overflow_px"] = max(0, sh_ov["scrollW"] - sh_ov["innerW"])
+        page.screenshot(path=str(SHOTS_DIR / "09_system_health_mobile.png"), full_page=False)
+        page.set_viewport_size({"width": 1440, "height": 900})
+        results["system_health_page_ok"] = True
+
         # 9. Case History & Deletion
         page.get_by_role("button", name="Case History", exact=True).first.click()
         page.wait_for_selector(f"text={case_id}", timeout=10000)

@@ -88,8 +88,9 @@ def process_claimed_job(db: Session, case_id: str, lease_token: str) -> bool:
             window_end=case.window_end,
             pcap=parsed_pcap,
         )
+        timings["classification_ms"] = round((time.perf_counter() - t1) * 1000.0, 2)
 
-        # Phase 4 ML Isolation Forest anomaly detection (strictly isolated from deterministic classifier)
+        # Phase 4 ML Isolation Forest anomaly detection (timed separately — zero overlap with classification_ms!)
         t_anom = time.perf_counter()
         pcap_stats = None
         if parsed_pcap is not None:
@@ -121,7 +122,6 @@ def process_claimed_job(db: Session, case_id: str, lease_token: str) -> bool:
             note=anom_out.get("note", ""),
         )
         timings["anomaly_ms"] = round((time.perf_counter() - t_anom) * 1000.0, 2)
-        timings["classification_ms"] = round((time.perf_counter() - t1) * 1000.0, 2)
 
         # Compute owner-scoped historical incident comparison (same service or classification)
         prior_rows = db.execute(
@@ -376,6 +376,7 @@ def process_claimed_job(db: Session, case_id: str, lease_token: str) -> bool:
             )
             ordinal += 1
 
+        timings["total_ms"] = round(sum(v for k, v in timings.items() if k != "total_ms"), 2)
         update_job_stage(db, case_id, lease_token, "publishing")
         published = publish_report_atomic(
             db=db,

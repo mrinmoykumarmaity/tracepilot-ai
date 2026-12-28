@@ -1,0 +1,24 @@
+# TracePilot — Production Readiness Checklist
+
+- [x] Strong Argon2id password hashing + password complexity rules (`letter + digit`, weak-password blocklist)
+- [x] HS256 JWT validation enforcing `signature`, `exp`, `iat`, `iss`, `aud`, and `role`
+- [x] Strict cross-owner `404` isolation on every private case, evidence, PDF, chat, anomaly, and historical route
+- [x] Security response headers (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy`)
+- [x] Rate limiting on auth (`30/min`) and API (`300/min`) returning `HTTP 429` + `Retry-After`
+- [x] Production config validator (`APP_ENV=production` rejects default/short `JWT_SECRET`, wildcard CORS, missing `GROQ_API_KEY`)
+- [x] Structured JSON logging with automatic credential scrubbing
+- [x] Prompt-injection defenses (`<untrusted_*>` XML fences + instruction neutralization + secret masking)
+- [x] Hard privacy boundary guaranteeing private uploads never leave local Ollama (verified in tests & live Docker)
+- [x] Transactional worker queue with `15s` lease, `5s` heartbeat, `1` retry, exponential backoff helper, atomic publish, and Docker heartbeat healthcheck
+- [x] Non-overlapping stage timings (`classification_ms` vs `anomaly_ms` + explicit `total_ms`)
+- [x] Controlled ML model promotion (`iforest-v1.2.0`: `95.0%` acc, `0.9474` F1, `0.0%` FPR) with `v1.0.0` & `v1.1.0` rollback artifacts retained
+- [x] System Health dashboard & `GET /api/v1/monitoring/health` (authenticated)
+- [x] Docker Compose persistent volumes + dynamic Nginx DNS resolver (`127.0.0.11`)
+- [x] SQLite standalone mode compatibility preserved
+- [ ] **Before real public production deployment (manual ops steps):**
+  - Replace dev `JWT_SECRET` and MySQL passwords in deployment secrets manager
+  - Terminate TLS (HTTPS) via reverse proxy / ingress
+  - Move rate limiting from in-process memory to Redis / API gateway if running multiple API replicas
+  - Configure automated MySQL scheduled backups + disk-usage alerts (`< 15%` free)
+  - Collect service-specific healthy baseline windows from real production traffic before relying on synthetic ML thresholds
+  - Run multi-sample live end-to-end load testing for AI-assisted `p95` latency (currently marked `PENDING`)

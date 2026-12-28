@@ -3,6 +3,7 @@ import {
   Activity,
   BarChart3,
   FolderClock,
+  HeartPulse,
   LogIn,
   LogOut,
   PlusCircle,
@@ -11,7 +12,7 @@ import {
 } from 'lucide-react';
 import type { SessionInfo } from '../types';
 
-export type NavRoute = 'workspace' | 'analytics' | 'history' | 'new' | 'settings' | 'login' | 'detail';
+export type NavRoute = 'workspace' | 'analytics' | 'history' | 'new' | 'settings' | 'system-health' | 'login' | 'detail';
 
 interface NavRailProps {
   activeRoute: NavRoute;
@@ -34,6 +35,7 @@ export const NavRail: React.FC<NavRailProps> = ({
     { id: 'history', label: 'Case History', icon: <FolderClock className="h-4 w-4" /> },
     { id: 'new', label: 'New Investigation', icon: <PlusCircle className="h-4 w-4" /> },
     { id: 'settings', label: 'AI & RAG Settings', icon: <Settings className="h-4 w-4" /> },
+    { id: 'system-health', label: 'System Health', icon: <HeartPulse className="h-4 w-4" /> },
   ];
 
   return (

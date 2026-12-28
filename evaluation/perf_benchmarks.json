@@ -1,0 +1,54 @@
+{
+  "rules_only": {
+    "n": 100,
+    "avg_ms": 17.447,
+    "p50_ms": 17.027,
+    "p95_ms": 28.809,
+    "p99_ms": 31.216,
+    "max_ms": 36.335,
+    "throughput_cases_per_sec": 57.3,
+    "wall_seconds": 1.745,
+    "cpu_seconds": 1.672,
+    "peak_memory_mb": 0.35,
+    "error_rate_pct": 0.0
+  },
+  "rules_plus_ml": {
+    "model_version": "iforest-v1.2.0",
+    "n": 100,
+    "avg_ms": 243.642,
+    "p50_ms": 225.155,
+    "p95_ms": 365.47,
+    "p99_ms": 418.317,
+    "max_ms": 423.526,
+    "throughput_cases_per_sec": 4.1,
+    "wall_seconds": 24.365,
+    "cpu_seconds": 22.391,
+    "peak_memory_mb": 0.38,
+    "error_rate_pct": 0.0
+  },
+  "pdf_generation": {
+    "n": 20,
+    "avg_ms": 29.641,
+    "p50_ms": 25.901,
+    "p95_ms": 39.726,
+    "p99_ms": 79.536,
+    "max_ms": 89.488,
+    "pdf_bytes": 6664
+  },
+  "api_health": {
+    "n": 50,
+    "avg_ms": 6.091,
+    "p50_ms": 5.297,
+    "p95_ms": 7.587,
+    "p99_ms": 24.292,
+    "max_ms": 40.088
+  },
+  "queue_concurrency": {
+    "threads": 8,
+    "jobs_queued": 1,
+    "claims_succeeded": 1,
+    "duplicate_claim_prevented": true
+  },
+  "ollama_local_p95": "PENDING (single-run live observations recorded separately; no multi-run batch executed)",
+  "compare_both_p95": "PENDING (no paid Groq API batch evaluation executed)"
+}

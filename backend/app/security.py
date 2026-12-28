@@ -57,7 +57,7 @@ def decode_access_token(token: str) -> dict:
         algorithms=["HS256"],
         issuer=settings.jwt_issuer,
         audience=settings.jwt_audience,
-        options={"require": ["sub", "iss", "aud", "exp", "role"]},
+        options={"require": ["sub", "iss", "aud", "exp", "iat", "role"]},
     )
 
 

@@ -15,7 +15,8 @@ for p in (PROJECT_ROOT / "shared", PROJECT_ROOT / "backend", PROJECT_ROOT / "wor
         sys.path.insert(0, str(p))
 
 from app.config import get_settings
-from app.db import SessionLocal, init_db_tables
+from app.db import SessionLocal, engine, init_db_tables
+from app.logging_utils import configure_json_logging
 from app.queue import claim_next_job, renew_lease
 from app.seed import seed_all
 from app.storage import run_retention_sweep
@@ -49,10 +50,7 @@ def _touch_heartbeat() -> None:
     except Exception:
         pass
 
-logging.basicConfig(
-    level=get_settings().log_level,
-    format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
-)
+configure_json_logging(service_name="tracepilot-worker", level=get_settings().log_level)
 logger = logging.getLogger("tracepilot.worker")
 
 _stop_event = threading.Event()
@@ -132,8 +130,14 @@ def run_worker_forever(poll_interval_s: float = 0.5) -> None:
                 done_event.set()
                 hb.join(timeout=2.0)
         except Exception as exc:
-            logger.exception("Worker loop error: %s", type(exc).__name__)
-            _stop_event.wait(timeout=1.0)
+            err_name = type(exc).__name__
+            logger.exception("Worker loop error: %s", err_name, extra={"error_category": err_name})
+            if "OperationalError" in err_name or "InterfaceError" in err_name:
+                try:
+                    engine.dispose()
+                except Exception:
+                    pass
+            _stop_event.wait(timeout=2.0)
         finally:
             db.close()
 

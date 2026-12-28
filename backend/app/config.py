@@ -83,6 +83,19 @@ class Settings(BaseSettings):
     def groq_configured(self) -> bool:
         return bool(self.groq_enabled and self.groq_api_key.strip())
 
+    def validate_production_config(self) -> list[str]:
+        """Validate critical security settings; raise ValueError in production when insecure."""
+        issues: list[str] = []
+        if "dev-only" in self.jwt_secret.lower() or len(self.jwt_secret) < 32:
+            issues.append("JWT_SECRET must be a strong secret of at least 32 characters (not the dev default).")
+        if any(o.strip() == "*" for o in self.cors_origin_list):
+            issues.append("CORS_ORIGINS must not contain wildcard '*' when credentials are enabled.")
+        if self.groq_enabled and not self.groq_api_key.strip():
+            issues.append("GROQ_ENABLED=true requires a non-empty GROQ_API_KEY.")
+        if self.app_env.lower() == "production" and issues:
+            raise ValueError("Unsafe production configuration: " + " ".join(issues))
+        return issues
+
 
 @lru_cache
 def get_settings() -> Settings:
