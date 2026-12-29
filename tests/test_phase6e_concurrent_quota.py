@@ -135,7 +135,8 @@ class TestConcurrentDemoQuota(unittest.TestCase):
         self.assertEqual(sum(1 for r in results if r[0] != "disabled"), 4)
         self.assertEqual(sum(1 for r in results if r[1] == "demo_quota_exceeded_global"), 4)
 
-        # Exception inside reserved block MUST release slot cleanly
+    def test_exception_releases_reserved_sql_slot(self) -> None:
+        # Exception inside reserved block MUST refund the SQL-backed slot cleanly
         with self.SessionLocal() as db:
             with self.assertRaises(RuntimeError):
                 with reserve_demo_ai_quota(db, "exc-user", "compare") as (eff, _fb):

@@ -334,3 +334,18 @@ class EvaluationRun(Base):
     confusion_matrix_json: Mapped[dict] = mapped_column(JSON, nullable=False)
     metrics_json: Mapped[dict] = mapped_column(JSON, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class AIQuotaBucket(Base):
+    """Cross-process atomic SQL-backed daily AI quota bucket shared by API and worker processes."""
+
+    __tablename__ = "ai_quota_buckets"
+    __table_args__ = (
+        Index("ix_ai_quota_day_scope", "day_utc", "scope"),
+    )
+
+    bucket_key: Mapped[str] = mapped_column(String(128), primary_key=True)
+    day_utc: Mapped[str] = mapped_column(String(10), nullable=False)
+    scope: Mapped[str] = mapped_column(String(16), nullable=False)  # global | guest
+    used_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)

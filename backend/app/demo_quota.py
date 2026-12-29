@@ -1,9 +1,13 @@
-"""Server-side SQL-backed AI usage quota enforcement for public Guest Access (sample_only).
+"""Cross-process atomic SQL-backed AI usage quota enforcement for public Guest Access (sample_only).
 
-Counts ACTUAL provider invocations (`groq` and `ollama`, including retries, fallbacks,
-and Compare Both pairs) persisted in `provider_metrics` for the current UTC day,
-PLUS an atomic in-process reservation lock so concurrent requests cannot bypass limits
-before upstream provider calls complete and commit telemetry rows.
+Coordinates BOTH `api` (reanalyze / chatbot) and `worker` (investigation report) processes
+using the shared `ai_quota_buckets` table:
+- MySQL 8.4: `SELECT ... FOR UPDATE` in ascending `bucket_key` order (deadlock-free).
+- SQLite:    atomic conditional `UPDATE` inside SQLite's write lock (works across OS processes).
+
+Legacy `provider_metrics` counts are reconciled via `max(bucket_used, metrics_used)` so
+pre-migration calls are never under-counted.
+Never raises 500 on exhaustion; callers fall back cleanly to deterministic `rules_only`.
 """
 
 from __future__ import annotations
@@ -13,27 +17,31 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from typing import Iterator, Optional
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
 from .config import get_settings
-from .models import Case, ProviderMetric
+from .models import AIQuotaBucket, Case, ProviderMetric
 
 _COUNTED_PROVIDERS = ("groq", "ollama")
+_LOCAL_LOCK = threading.Lock()
 
-# Thread-safe in-flight slot reservations preventing concurrent quota races within one process.
-_QUOTA_LOCK = threading.Lock()
-_INFLIGHT_GUEST: dict[str, int] = {}
-_INFLIGHT_GLOBAL = 0
+
+def _utc_now(now: Optional[datetime] = None) -> datetime:
+    ts = now or datetime.now(timezone.utc)
+    if ts.tzinfo is None:
+        return ts.replace(tzinfo=timezone.utc)
+    return ts.astimezone(timezone.utc)
 
 
 def _utc_day_start(now: Optional[datetime] = None) -> datetime:
-    ts = now or datetime.now(timezone.utc)
-    if ts.tzinfo is None:
-        ts = ts.replace(tzinfo=timezone.utc)
-    else:
-        ts = ts.astimezone(timezone.utc)
+    ts = _utc_now(now)
     return ts.replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+def _bucket_keys(owner_id: str, day_str: str) -> tuple[str, str]:
+    return f"global:{day_str}", f"guest:{day_str}:{owner_id[:96]}"
 
 
 def _query_db_counts(db: Session, owner_id: str, day_start: datetime) -> tuple[int, int]:
@@ -61,17 +69,138 @@ def _query_db_counts(db: Session, owner_id: str, day_start: datetime) -> tuple[i
     return guest_used, global_used
 
 
+def _ensure_bucket(db: Session, key: str, day_str: str, scope: str, baseline: int, ts: datetime) -> None:
+    if db.get(AIQuotaBucket, key) is not None:
+        return
+    try:
+        db.add(AIQuotaBucket(bucket_key=key, day_utc=day_str, scope=scope, used_count=baseline, updated_at=ts))
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+    except OperationalError:
+        db.rollback()
+
+
+def _try_atomic_reserve_sql(
+    db: Session,
+    owner_id: str,
+    requested_provider: str,
+    now: Optional[datetime] = None,
+) -> tuple[str, Optional[str], int, str, str]:
+    """Atomically reserve `1` (or `2` for compare) slots in SQL `ai_quota_buckets`.
+
+    Returns `(effective_provider, fallback_reason, reserved_count, global_key, guest_key)`.
+    """
+    settings = get_settings()
+    ts = _utc_now(now)
+    day_start = _utc_day_start(ts)
+    day_str = day_start.strftime("%Y-%m-%d")
+    global_key, guest_key = _bucket_keys(owner_id, day_str)
+    g_lim = max(0, int(settings.demo_ai_max_calls_per_guest))
+    d_lim = max(0, int(settings.demo_ai_max_calls_global_per_day))
+    req = (requested_provider or "auto").strip().lower()
+
+    guest_metrics, global_metrics = _query_db_counts(db, owner_id, day_start)
+    _ensure_bucket(db, global_key, day_str, "global", global_metrics, ts)
+    _ensure_bucket(db, guest_key, day_str, "guest", guest_metrics, ts)
+
+    ordered_keys = sorted((global_key, guest_key))
+    for _attempt in range(5):
+        try:
+            stmt = select(AIQuotaBucket).where(AIQuotaBucket.bucket_key.in_(ordered_keys)).order_by(AIQuotaBucket.bucket_key.asc())
+            if settings.is_mysql:
+                stmt = stmt.with_for_update()
+            rows = {r.bucket_key: r for r in db.scalars(stmt).all()}
+            g_row = rows.get(global_key)
+            u_row = rows.get(guest_key)
+            if g_row is None or u_row is None:
+                db.rollback()
+                _ensure_bucket(db, global_key, day_str, "global", global_metrics, ts)
+                _ensure_bucket(db, guest_key, day_str, "guest", guest_metrics, ts)
+                continue
+
+            cur_global = max(int(g_row.used_count), global_metrics)
+            cur_guest = max(int(u_row.used_count), guest_metrics)
+            global_rem = max(0, d_lim - cur_global)
+            guest_rem = max(0, g_lim - cur_guest)
+            eff_rem = min(global_rem, guest_rem)
+
+            if global_rem <= 0:
+                db.rollback()
+                return "disabled", "demo_quota_exceeded_global", 0, global_key, guest_key
+            if guest_rem <= 0:
+                db.rollback()
+                return "disabled", "demo_quota_exceeded_guest", 0, global_key, guest_key
+
+            if req == "compare" and eff_rem < 2:
+                eff, fb, need = "ollama", "demo_quota_partial_compare_fallback_ollama", 1
+            elif req == "compare":
+                eff, fb, need = "compare", None, 2
+            else:
+                eff, fb, need = req, None, 1
+
+            if settings.is_mysql:
+                g_row.used_count = cur_global + need
+                g_row.updated_at = ts
+                u_row.used_count = cur_guest + need
+                u_row.updated_at = ts
+                db.commit()
+                return eff, fb, need, global_key, guest_key
+
+            # SQLite cross-process atomic conditional UPDATEs
+            r_glob = db.execute(
+                update(AIQuotaBucket)
+                .where(AIQuotaBucket.bucket_key == global_key, AIQuotaBucket.used_count + need <= d_lim)
+                .values(used_count=AIQuotaBucket.used_count + need, updated_at=ts)
+            )
+            if r_glob.rowcount != 1:
+                db.rollback()
+                return "disabled", "demo_quota_exceeded_global", 0, global_key, guest_key
+            r_usr = db.execute(
+                update(AIQuotaBucket)
+                .where(AIQuotaBucket.bucket_key == guest_key, AIQuotaBucket.used_count + need <= g_lim)
+                .values(used_count=AIQuotaBucket.used_count + need, updated_at=ts)
+            )
+            if r_usr.rowcount != 1:
+                db.rollback()
+                return "disabled", "demo_quota_exceeded_guest", 0, global_key, guest_key
+            db.commit()
+            return eff, fb, need, global_key, guest_key
+        except OperationalError:
+            db.rollback()
+            continue
+
+    return "disabled", "demo_quota_contention_fallback", 0, global_key, guest_key
+
+
+def _refund_slots(db: Session, global_key: str, guest_key: str, count: int) -> None:
+    if count <= 0:
+        return
+    try:
+        for key in (global_key, guest_key):
+            row = db.get(AIQuotaBucket, key)
+            if row is not None:
+                row.used_count = max(0, int(row.used_count) - count)
+        db.commit()
+    except Exception:
+        db.rollback()
+
+
 def get_demo_quota_status(db: Session, owner_id: str, now: Optional[datetime] = None) -> dict:
     """Return current UTC day AI provider call counts and remaining quotas (zero secrets)."""
     settings = get_settings()
     enforced = bool(settings.upload_mode == "sample_only" and settings.ai_enabled)
     day_start = _utc_day_start(now)
-    guest_db, global_db = _query_db_counts(db, owner_id, day_start)
-    with _QUOTA_LOCK:
-        inflight_guest = _INFLIGHT_GUEST.get(owner_id, 0)
-        inflight_global = _INFLIGHT_GLOBAL
-    guest_used = guest_db + inflight_guest
-    global_used = global_db + inflight_global
+    day_str = day_start.strftime("%Y-%m-%d")
+    global_key, guest_key = _bucket_keys(owner_id, day_str)
+    guest_metrics, global_metrics = _query_db_counts(db, owner_id, day_start)
+    try:
+        g_row = db.get(AIQuotaBucket, global_key)
+        u_row = db.get(AIQuotaBucket, guest_key)
+        global_used = max(global_metrics, int(g_row.used_count) if g_row else 0)
+        guest_used = max(guest_metrics, int(u_row.used_count) if u_row else 0)
+    except Exception:
+        global_used, guest_used = global_metrics, guest_metrics
     g_lim = max(0, int(settings.demo_ai_max_calls_per_guest))
     d_lim = max(0, int(settings.demo_ai_max_calls_global_per_day))
     return {
@@ -91,7 +220,7 @@ def apply_demo_quota(
     requested_provider: str,
     now: Optional[datetime] = None,
 ) -> tuple[str, Optional[str]]:
-    """Non-reserving quota check used before queueing; falls back cleanly to `rules_only`."""
+    """Non-reserving quota pre-check used before queueing; falls back cleanly to `rules_only`."""
     settings = get_settings()
     req = (requested_provider or "auto").strip().lower()
     if req == "disabled":
@@ -120,12 +249,10 @@ def reserve_demo_ai_quota(
     requested_provider: str,
     now: Optional[datetime] = None,
 ) -> Iterator[tuple[str, Optional[str]]]:
-    """Atomically reserve in-flight AI quota slots for the duration of a provider call.
+    """Atomically reserve SQL-backed AI quota slots across BOTH API and worker processes.
 
-    Prevents concurrent requests from racing past `guest_limit` or `global_limit`.
-    Always releases reserved slots on exit (even if provider raises an exception).
+    On unhandled exception inside the `with` block, refunds the reserved slots cleanly.
     """
-    global _INFLIGHT_GLOBAL
     settings = get_settings()
     req = (requested_provider or "auto").strip().lower()
     if req == "disabled":
@@ -138,47 +265,18 @@ def reserve_demo_ai_quota(
         yield req, None
         return
 
-    day_start = _utc_day_start(now)
-    g_lim = max(0, int(settings.demo_ai_max_calls_per_guest))
-    d_lim = max(0, int(settings.demo_ai_max_calls_global_per_day))
-    reserved = 0
-    eff = req
-    fb: Optional[str] = None
+    with _LOCAL_LOCK:
+        eff, fb, reserved, global_key, guest_key = _try_atomic_reserve_sql(db, owner_id, req, now=now)
 
-    with _QUOTA_LOCK:
-        guest_db, global_db = _query_db_counts(db, owner_id, day_start)
-        guest_rem = max(0, g_lim - (guest_db + _INFLIGHT_GUEST.get(owner_id, 0)))
-        global_rem = max(0, d_lim - (global_db + _INFLIGHT_GLOBAL))
-        eff_rem = min(guest_rem, global_rem)
-        if global_rem <= 0:
-            eff, fb = "disabled", "demo_quota_exceeded_global"
-        elif guest_rem <= 0:
-            eff, fb = "disabled", "demo_quota_exceeded_guest"
-        elif req == "compare" and eff_rem < 2:
-            eff, fb = "ollama", "demo_quota_partial_compare_fallback_ollama"
-            reserved = 1
-        else:
-            reserved = 2 if req == "compare" else 1
-        if reserved > 0:
-            _INFLIGHT_GUEST[owner_id] = _INFLIGHT_GUEST.get(owner_id, 0) + reserved
-            _INFLIGHT_GLOBAL += reserved
-
+    completed_normally = False
     try:
         yield eff, fb
+        completed_normally = True
     finally:
-        if reserved > 0:
-            with _QUOTA_LOCK:
-                cur_g = _INFLIGHT_GUEST.get(owner_id, 0) - reserved
-                if cur_g <= 0:
-                    _INFLIGHT_GUEST.pop(owner_id, None)
-                else:
-                    _INFLIGHT_GUEST[owner_id] = cur_g
-                _INFLIGHT_GLOBAL = max(0, _INFLIGHT_GLOBAL - reserved)
+        if not completed_normally and reserved > 0:
+            _refund_slots(db, global_key, guest_key, reserved)
 
 
 def reset_inflight_for_tests() -> None:
-    """Clear in-flight counters (used strictly inside unit test tearDown)."""
-    global _INFLIGHT_GLOBAL
-    with _QUOTA_LOCK:
-        _INFLIGHT_GUEST.clear()
-        _INFLIGHT_GLOBAL = 0
+    """No-op compatibility helper retained for existing unit tests."""
+    return None

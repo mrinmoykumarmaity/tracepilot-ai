@@ -1,197 +1,203 @@
-# TracePilot — AI-Assisted Incident Investigation Platform
+# TracePilot — Evidence-Backed AI Incident Investigation Platform
 
-TracePilot helps developers investigating a failing service answer three questions in under a minute:
+**Investigate application incidents with AI and evidence.**  
+TracePilot analyzes application logs (`.jsonl`) and optional offline classic network captures (`.pcap`), computes deterministic root-cause classifications and Isolation Forest anomaly scores, retrieves versioned troubleshooting runbooks via ChromaDB RAG, and generates verified, downloadable PDF incident reports with an incident-specific AI chatbot.
 
-1. **What failed?** (Deterministic 8-class rules-first diagnosis over unique request attempts)
-2. **Which records support that conclusion?** (Clickable redacted evidence `E01`–`E03` + line/packet locators)
-3. **What should I check next?** (Versioned troubleshooting runbooks `R01`–`R08`, `v1`, with explicit limitations)
-
-> Reviewers can click **Try sample incident** to run `INC-042` end-to-end without registering, uploading private logs, or configuring an LLM API key. Synthetic samples are clearly labelled and processed through the exact same API, queue, worker, parser, classifier, and ReportLab PDF pipeline as private uploads.
+> **Live Guest Access (temporary HTTP/2 tunnel while host runs):** `https://dare-acute-charity-steam.trycloudflare.com`  
+> *Sample-only guest access with daily AI usage limits and automatic rules-only fallback. No API key or registration required.*
 
 ---
 
-## Architecture
+## 1. The Real-World Problem & Solution
+
+**Problem:** During outages, engineers waste critical minutes manually correlating noisy JSON logs, packet captures, and internal runbooks. Sending raw logs directly to external LLMs risks **hallucinated root causes** and **leaking sensitive data**.
+
+**TracePilot's Solution:**
+- **Deterministic Rules First:** Python computes every attempt count, failure rate, timeline bucket, and classification across 8 canonical failure classes (`rate_limit`, `auth_rejected`, `upstream_503`, `request_timeout`, `dns_name_error`, `tcp_refused`, `tls_cert_error`, `db_pool_timeout`), plus `healthy` and `inconclusive` abstentions.
+- **ML Anomaly Detection (Separate from Rules):** Scikit-learn Isolation Forest (`iforest-v1.2.0`) trained on separate healthy baselines flags unusual traffic, error, latency, and connection patterns using a domain-pattern validation gate (`0.00%` FPR on synthetic independent validation).
+- **Hybrid AI with Hard Privacy Boundaries:** Local **Ollama** processes private uploaded logs offline. **Groq** is restricted strictly to verified built-in synthetic samples (`Auto`, `Groq`, `Ollama`, or `Compare Both` side-by-side).
+- **Evidence Verification Gate:** Every LLM sentence must reference real evidence IDs (`E01`–`E03`), versioned runbook citations (`R01:v1:s2`), and allowed action codes — otherwise TracePilot automatically falls back to the verified rules-only report.
+
+---
+
+## 2. Screenshots (Synthetic Data Only)
+
+| Landing Page | Investigation Dashboard |
+| :---: | :---: |
+| ![TracePilot Landing Page](docs/screenshots/01_landing_page.png) | ![TracePilot Dashboard](docs/screenshots/03_dashboard.png) |
+
+| Side-by-Side AI Comparison | Analytics & ML Evaluation |
+| :---: | :---: |
+| ![Side-by-Side AI Comparison](docs/screenshots/06_ai_comparison.png) | ![Analytics Dashboard](docs/screenshots/09_analytics.png) |
+
+| Dark Mode Workspace | Mobile Responsive (`390×844`) |
+| :---: | :---: |
+| ![Dark Mode](docs/screenshots/12_dark_mode.png) | ![Mobile Dashboard](docs/screenshots/11_mobile_dashboard.png) |
+
+---
+
+## 3. Core Features & Technology Stack
+
+- **Frontend:** React 19, Vite 6, TypeScript, Tailwind CSS (light/dark CSS variable tokens), Recharts, Lucide icons, route-level code splitting (`React.lazy`).
+- **Backend API:** FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic (`0001`–`0004`), Argon2id password hashing, HS256 JWT (`exp`/`iat`/`iss`/`aud`), sliding-window rate limiter, structured JSON logging with secret scrubbing.
+- **Database:** MySQL 8.4 (Docker Compose default) with full SQLite standalone compatibility.
+- **Worker & Queue:** Dedicated Python daemon with `15 s` renewable leases, `5 s` cross-container heartbeat (`<private_storage_dir>/.worker_heartbeat`), `SELECT ... FOR UPDATE SKIP LOCKED` on MySQL, atomic publish, exponential backoff, soft-delete retention sweeps, and cross-process atomic AI quota buckets (`ai_quota_buckets`).
+- **AI, RAG & ML:** LangGraph (9-node workflow), `tracepilot_dual` single-pass router, Ollama (`llama3.2` + `nomic-embed-text`), optional Groq API (`openai/gpt-oss-20b`), ChromaDB persistent vector store (`R01`–`R08` runbooks), Scikit-learn Isolation Forest, Pandas, NumPy, ReportLab PDF export.
+- **7 Built-In Synthetic Scenarios:** `INC-042` (`rate_limit` + TCP `.pcap`), `SAMPLE-SERVER-503`, `SAMPLE-AUTH-401`, `SAMPLE-DNS-NXDOMAIN`, `SAMPLE-TIMEOUT`, `SAMPLE-HEALTHY`, `SAMPLE-AMBIGUOUS`.
+
+---
+
+## 4. System Architecture
 
 ```mermaid
 flowchart LR
-    Browser["React + Vite + TypeScript Dashboard"] -->|HTTPS / REST + JWT| API["FastAPI Backend<br/>(Auth, Cases, Evidence, PDF)"]
-    API --> DB["MySQL 8.4 (Docker/Prod)<br/>or SQLite (Local Standalone)"]
-    API --> Store["Private Upload Storage<br/>(Random Keys, 24h Max TTL)"]
-    Worker["Separate Python Worker<br/>(15s Lease / 5s Heartbeat)"] -->|Claim + Lease| DB
-    Worker -->|Read| Store
-    Worker --> Parser["JSONL + Scapy Classic PCAP Parser"]
-    Worker --> Classifier["Deterministic 8-Class Classifier"]
-    Worker --> RAG["Runbook Lookup / Optional Chroma"]
-    Worker --> AI["Optional LangGraph Adapter<br/>Ollama / Opt-in Groq (Synthetic Only)"]
-    Worker -->|Atomic Publish| DB
-    API -->|ReportLab PDF| Browser
+  User["Browser (Desktop / Mobile)"] --> Nginx["Nginx Frontend (:8081 / :8090)"]
+  Nginx --> API["FastAPI REST API (:8000)"]
+  API --> DB["MySQL 8.4 / SQLite"]
+  API --> SharedVol["Shared Volume (uploads + heartbeat)"]
+  Worker["Python Worker Daemon"] --> DB
+  Worker --> SharedVol
+  Worker --> Chroma["ChromaDB Vector Store (R01-R08)"]
+  Worker --> ML["Isolation Forest (iforest-v1.2.0)"]
+  Worker --> Ollama["Ollama Local (Private + Samples)"]
+  Worker --> Groq["Groq API (Synthetic Samples Only)"]
+  API --> Chroma
 ```
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full table schema and constraints.
+---
+
+## 5. Nine-Agent LangGraph Investigation Workflow
+
+```mermaid
+flowchart TD
+  A["1. Incident Investigation Agent"] --> B["2. Log Analysis Agent"]
+  B --> C["3. Network Analysis Agent (PCAP)"]
+  C --> D["4. Anomaly Detection Agent (Isolation Forest)"]
+  D --> E["5. RAG Retrieval Agent (ChromaDB)"]
+  E --> F["6. Root Cause Analysis Agent (Single-Pass Hybrid AI)"]
+  F --> G["7. Recommendation Agent (Runbook-Grounded)"]
+  G --> H["8. Evidence Verification Agent (Strict Citation Gate)"]
+  H --> I["9. Report Generation Agent (VerifiedReport + PDF)"]
+```
 
 ---
 
-## Key Features Implemented
+## 6. Database ER Diagram
 
-- **Modern SaaS Dashboard** (`frontend/`): React 19, Vite, TypeScript, Tailwind CSS, Lucide icons, Recharts interactive stacked bar chart synchronized with minute buttons, accessible data table, desktop side-by-side layout, and mobile evidence drawer.
-- **FastAPI Backend** (`backend/`): `/api/v1` REST API (`POST /sessions`, `GET /samples`, `POST /cases`, `GET /cases`, `GET /cases/{id}`, `GET /cases/{id}/report` with `Accept: application/pdf` negotiation, `GET /cases/{id}/evidence`, `DELETE /cases/{id}`, P1 `POST /cases/{id}/questions`).
-- **Security & Privacy**: Argon2id password hashing, short-lived HS256 JWTs (`iss`, `aud`, `exp`), guest sample-only restriction, strict cross-owner `404` isolation on every route, owner-scoped `Idempotency-Key` (`409` on conflict), field-allowlist redaction, and clock-controlled retention (raw uploads deleted after terminal processing / 24h max, derived cases expire in 7 days, explicit delete revokes immediately and purges within 15 min).
-- **Separate Python Worker** (`worker/`): Transactional queue (`SELECT ... FOR UPDATE SKIP LOCKED` on MySQL 8.4; atomic conditional claim on SQLite), 15-second renewable lease, 5-second heartbeat, 1 retry within 60-second deadline, max 2 active cases per owner, and atomic publish checking lease validity and deletion state.
-- **Deterministic Core Engine** (`shared/`): Bounded UTF-8 JSONL parser (10 MiB / 50k rows), UTC normalization, identical deduplication & conflicting-duplicate exclusion, Scapy offline classic `.pcap` metadata parser (25 MiB / 100k packets, rejects PCAPNG & archives), 8 failure classes (`rate_limit`, `auth_rejected`, `upstream_503`, `request_timeout`, `dns_name_error`, `tcp_refused`, `tls_cert_error`, `db_pool_timeout`) + `healthy` + `inconclusive` (`>= 3` failures and `>= 70%` dominance threshold), P1 Isolation Forest anomaly highlights, and ReportLab PDF export.
-- **Versioned Runbooks & Optional AI**: Original reviewed runbooks `R01`–`R08` (`v1`), heading-based chunker, exact-class lookup for no-model mode, optional Chroma vector retrieval, fixed LangGraph workflow, Ollama local adapter (10s deadline), strictly opt-in Groq adapter for **synthetic samples only**, and strict Pydantic verifier rejecting fabricated citations or changed classifications.
+```mermaid
+erDiagram
+  users ||--o{ cases : owns
+  cases ||--|| jobs : tracks
+  cases ||--o{ uploads : stores
+  cases ||--o{ evidence : records
+  cases ||--o| reports : publishes
+  cases ||--o{ citations : links
+  cases ||--o{ chat_messages : contains
+  cases ||--o{ provider_metrics : measures
+  cases ||--o| anomaly_results : summarizes
+  cases ||--o{ anomaly_features : engineers
+  guide_chunks ||--o{ citations : referenced_by
+  ml_model_versions ||--o{ anomaly_results : scores
+  ai_quota_buckets {
+    string bucket_key PK
+    string day_utc
+    string scope
+    int used_count
+  }
+  evaluation_runs {
+    string id PK
+    string run_type
+    float accuracy_pct
+  }
+```
 
 ---
 
-## Quick Start — Windows PowerShell (Standalone Local Mode, No Docker Required)
+## 7. REST API Reference (`/api/v1`)
 
-If Docker/MySQL 8.4 are not installed, TracePilot runs locally using SQLite while keeping the exact same FastAPI backend, separate Python worker, and React/Vite dashboard.
+| Method | Endpoint | Auth | Purpose |
+| --- | --- | :---: | --- |
+| `POST` | `/sessions` | Public | Guest session (`mode="guest"`) or password login (`mode="login"`, blocked in `sample_only`) |
+| `POST` | `/sessions/register` | Public | Register account (blocked `403` in `sample_only`) |
+| `GET` | `/samples` | Public | List 7 synthetic scenarios & current `upload_mode` |
+| `POST` | `/cases` | JWT | Launch sample case or upload private `.jsonl` (+ optional `.pcap`); idempotent |
+| `GET` | `/cases` | JWT | Owner-scoped paginated case history |
+| `GET` | `/cases/{id}` | JWT | Job state, stage timings, input quality |
+| `GET` | `/cases/{id}/report` | JWT | Verified report JSON (`Accept: application/pdf` exports PDF) |
+| `GET` | `/cases/{id}/evidence` | JWT | Minute-filtered evidence records (`E01`–`E03`, attempt rows) |
+| `POST` | `/cases/{id}/analyze` | JWT | Re-run hybrid AI analysis (`ollama`, `groq`, `auto`, `compare`) |
+| `POST` | `/cases/{id}/questions` | JWT | Incident-specific cited AI chatbot |
+| `GET` | `/cases/{id}/messages` | JWT | Persisted chat history (owner-isolated) |
+| `DELETE` | `/cases/{id}` | JWT | Soft-delete case (purged after 15 min) |
+| `GET` | `/analytics/overview` | JWT | KPIs, severity & root-cause distributions, service heatmap |
+| `GET` | `/analytics/trends` | JWT | Volume, latency, error rate & anomaly trends |
+| `GET` | `/analytics/anomalies` | JWT | Isolation Forest findings log |
+| `GET` | `/analytics/evaluation` | Public | Held-out classification & anomaly benchmark metrics |
+| `GET` | `/analytics/provider-performance` | JWT | Provider latency, token, and fallback telemetry |
+| `GET` | `/analytics/historical-comparison/{id}` | JWT | Compare incident against prior comparable cases |
+| `GET` | `/ai/status` | Public | Live Ollama/Groq/ChromaDB connectivity (10s cache, zero secrets) |
+| `GET` | `/ai/demo-quota` | JWT | Current session & global UTC-day demo AI quota |
+| `GET` | `/ai/rag/search` | Public | Semantic search across runbooks (`R01`–`R08`) |
+| `POST` | `/ai/rag/reindex` | Public/Admin | Rebuild ChromaDB runbook index (blocked `403` in `sample_only`) |
+| `GET` | `/monitoring/health` | JWT (non-guest) | DB latency, worker heartbeat, queue, ML, disk scope (blocked `403` for guests/`sample_only`) |
 
-### 1. Copy environment file & activate virtual environment
+---
+
+## 8. Quick Start (Docker Compose — Windows PowerShell)
+
+### Local Private Stack (`http://localhost:8081`)
 ```powershell
 Copy-Item .env.example .env
-# (Optional if .venv does not exist yet)
+docker compose up -d --build
+docker compose ps -a
+```
+
+### Isolated Public Guest Stack (`http://127.0.0.1:8090`, No Adminer / No Exposed DB)
+```powershell
+Copy-Item .env.demo.example .env.demo
+# Set strong random passwords & 32+ char JWT secret in .env.demo
+docker compose -f docker-compose.demo.yml --env-file .env.demo up -d --build
+```
+
+### Standalone Tests (SQLite, Zero Docker / Zero Paid APIs)
+```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt -r worker\requirements.txt
-```
-
-### 2. Generate synthetic sample files & seed database
-```powershell
-.\.venv\Scripts\python.exe samples\generate_samples.py
-$env:PYTHONPATH = "$PWD\shared;$PWD\backend;$PWD\worker"
-.\.venv\Scripts\python.exe -m app.seed
-```
-
-### 3. Start Backend API (Terminal 1)
-```powershell
-$env:PYTHONPATH = "$PWD\shared;$PWD\backend;$PWD\worker"
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
-```
-
-### 4. Start Background Worker (Terminal 2)
-```powershell
-$env:PYTHONPATH = "$PWD\shared;$PWD\backend;$PWD\worker"
-.\.venv\Scripts\python.exe -m app_worker.main
-```
-
-### 5. Start React Frontend (Terminal 3)
-```powershell
-cd frontend
-npm install
-npm run dev
-```
-
-### Local URLs
-| Service | URL |
-|---|---|
-| Frontend Dashboard | http://127.0.0.1:5173 |
-| FastAPI Docs (Swagger) | http://127.0.0.1:8000/docs |
-| Health / Readiness | http://127.0.0.1:8000/health · http://127.0.0.1:8000/ready |
-
-### Demo Accounts (for owner-isolation & private upload testing)
-- `alice@tracepilot.demo` / `TracePilot!Alice2026`
-- `bob@tracepilot.demo` / `TracePilot!Bob2026`
-
-Or click **Try sample incident** on the workspace immediately — no login required!
-
----
-
-## Quick Start — Docker Compose (MySQL 8.4)
-
-```powershell
-docker compose up --build -d
-```
-- Frontend: http://localhost:8081
-- API: http://localhost:8000 (Swagger at `/docs`)
-- MySQL 8.4: `localhost:3306`
-
-To enable optional local Ollama AI:
-```powershell
-docker compose --profile ai up -d
-docker exec -it tracepilot-ollama ollama pull llama3.2
-# Set AI_ENABLED=true and AI_PROVIDER=ollama in .env, then restart api & worker
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt -r worker/requirements.txt
+.\.venv\Scripts\python.exe samples/generate_samples.py
+.\.venv\Scripts\python.exe -m unittest tracepilot_dual.test_router
+.\.venv\Scripts\python.exe -m unittest discover -s tests
 ```
 
 ---
 
-## Automated Testing & 100-Case Evaluation
+## 9. Evaluation Results & Honest Limitations
 
-### Run Unit & Integration Tests with Coverage
-```powershell
-.\.venv\Scripts\python.exe -m coverage run --source=shared,backend/app,worker/app_worker -m unittest discover -s tests -v
-.\.venv\Scripts\python.exe -m coverage report -m --omit="*/__init__.py,*/seed.py,*/worker/app_worker/main.py"
-```
+| Evaluation | Dataset | Measured Result | Limitation |
+| --- | --- | --- | --- |
+| Deterministic Classification | 100 synthetic cases (10 classes) | **100.0%** accuracy · **280/280** valid citations | Synthetic rules-only evaluation |
+| ML Anomaly (`iforest-v1.2.0`) | 270 independent synthetic windows (seed `91827364`) | **95.19%** acc · **1.0000** prec · **0.9381** rec · **0.9681** F1 · **0.00%** FPR | **`dns_failures` 20/30 (66.7%)**; synthetic distributions require real production baselines |
+| Ollama Optimisation (`llama3.2`) | Direct `/api/generate` (`n=4` warm, `n=1` cold) | Warm `p50` **15.86 s** / `p95` **20.36 s** · Cold **27.01 s** | Small `n=4` warm sample; Compare Both multi-run `p95` **PENDING** |
+| Automated Tests & Coverage | Unit + integration + multi-process quota | **97 / 97** passing tests · **91%** statement coverage (`4,424` stmts, `393` missed) | Excludes `__init__.py`, `seed.py`, `worker/app_worker/main.py` |
 
-**Latest measured results (2026-12-28, local SQLite mode):**
-- **31 / 31 tests passed** (`Ran 31 tests in 14.476s — OK`)
-- **81% total statement coverage** (exceeds 80% PRD target)
-
-### Run Seeded 100-Case Evaluation Suite
-```powershell
-.\.venv\Scripts\python.exe evaluation\generate_eval_set.py
-.\.venv\Scripts\python.exe evaluation\run_eval.py
-```
-
-**Latest measured rules-only results (`evaluation/results.json`, `seed=20261228`):**
-- Failure classification: **80 / 80 (100.0%)** across all 8 classes
-- Healthy controls: **10 / 10 (0 false alarms)**
-- Inconclusive abstentions: **10 / 10**
-- Citation validity: **280 / 280 (100.0%)**
-- Latency (in-process parser + classifier): **p50 10.17 ms | p95 13.24 ms | max 13.77 ms**
-
-*(Target notes: MySQL 8.4 `SKIP LOCKED` integration tests and live Ollama AI-assisted latency benchmarks were not run in this environment because Docker/MySQL 8.4 are not installed and Ollama server is not running.)*
+*(Full breakdowns: [MODEL_EVALUATION.md](MODEL_EVALUATION.md), [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md), [SECURITY.md](SECURITY.md), [PRIVACY.md](PRIVACY.md), [TESTING.md](TESTING.md).)*
 
 ---
 
-## API Examples (PowerShell)
-
-```powershell
-# 1. Create a guest session
-$sess = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/v1/sessions `
-  -ContentType "application/json" -Body '{"mode":"guest"}'
-$headers = @{ Authorization = "Bearer $($sess.access_token)" }
-
-# 2. Queue INC-042
-$case = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/v1/cases `
-  -Headers $headers -Form @{ sample_id = "INC-042"; include_pcap = "true" }
-
-# 3. Poll status and fetch JSON report
-Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/v1/cases/$($case.id)" -Headers $headers
-Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/v1/cases/$($case.id)/report" -Headers $headers
-
-# 4. Download PDF
-Invoke-WebRequest -Uri "http://127.0.0.1:8000/api/v1/cases/$($case.id)/report" `
-  -Headers @{ Authorization = "Bearer $($sess.access_token)"; Accept = "application/pdf" } `
-  -OutFile "tracepilot-$($case.id).pdf"
-```
+## 10. Security & Privacy Architecture
+- **Triple-enforced local privacy:** Private uploaded logs (`is_sample=False`) are blocked from Groq across API, router, and adapter layers — including retries, fallback, and chatbot conversations.
+- **Guest Access isolation (`UPLOAD_MODE=sample_only`):** Registration, password login, private uploads, admin health metrics, and RAG reindex all return `403`.
+- **Cross-process atomic AI quotas:** Shared SQL `ai_quota_buckets` table (Alembic `0004_ai_quota_buckets`, 16 MySQL tables total) enforces `DEMO_AI_MAX_CALLS_PER_GUEST` (`6/day`) and `DEMO_AI_MAX_CALLS_GLOBAL_PER_DAY` (`40/day`) across both `api` and `worker` processes (`SELECT ... FOR UPDATE` on MySQL, atomic conditional `UPDATE` on SQLite). Verified live across 6 concurrent OS processes spanning both `api` and `worker` containers (`3` allowed / `3` blocked, zero deadlocks).
+- **Hardening:** Argon2id hashing, HS256 JWT (`exp`/`iat`/`iss`/`aud`), 5 HTTP security headers, XML `<untrusted_*>` prompt-injection fences, JSON log secret scrubbing, and cross-owner `404` isolation.
 
 ---
 
-## Troubleshooting
-
-- **Windows `No libpcap provider available`**: Scapy prints a harmless warning because live capture is disabled; offline `.pcap` reading via `PcapReader` works cleanly without Npcap.
-- **Port already in use**: Stop any existing `uvicorn` or `vite` process, or pass `--port 8001`.
-- **Docker / MySQL 8.4 unavailable**: Use the standalone SQLite configuration above (`DATABASE_URL=sqlite:///./data/tracepilot.db`).
-
----
-
-## Phase 4 — ML Anomaly Detection, Analytics & Optimisations
-
-- **ML Anomaly Detection** (`shared/tracepilot_shared/ml/`): Pandas + NumPy 16-feature pipeline, `StandardScaler` + `IsolationForest` (`iforest-v1.1.0`), calibrated on disjoint healthy baseline & calibration datasets (`ml_data/`). Held-out 200-window benchmark: **88.0% accuracy, 0.8654 precision, 0.9000 recall, 0.8824 F1, 0.14 FPR** (`0.646 ms/window`). Strictly isolated from deterministic root-cause classification.
-- **LangGraph 9-Node Workflow**: Adds `Anomaly Detection Agent` alongside all 8 Phase 3 agents with zero duplicate LLM calls.
-- **Analytics Dashboard** (`frontend/src/pages/AnalyticsPage.tsx`): Live MySQL/API-backed KPIs, Area/Line/Bar/Donut charts, Heatmap, Anomaly Detection Log, Evaluation cards, and 10×10 Confusion Matrix with date/service/severity/classification filters.
-- **Database Migration `0003_phase4_ml_analytics`**: Adds `ml_model_versions`, `anomaly_results`, `anomaly_features`, and `evaluation_runs` (MySQL 8.4 + SQLite).
-- **Enhanced PDF Reports**: Includes Anomaly Summary, Peak Severity, Model Version, Vector Anomaly Timeline Chart, Historical Comparison, and Recommendations.
-- **Performance Optimisations**: Route code-splitting (`index.js` reduced **66.9%**: `736.47 kB` → `243.98 kB` raw / `75.02 kB` gzip), 10s TTL cache on `/api/v1/ai/status`, ChromaDB client cache, ML model singleton cache, Ollama startup warm-up, and worker heartbeat Docker healthcheck.
-- **Tests & Coverage**: **65 / 65 passed** (`14` `tracepilot_dual` + `51` `tests/`), **86% code coverage**, Playwright desktop & mobile E2E passed (`0 px` overflow, `[]` console errors).
+## 11. Troubleshooting & Deployment Tips
+- **Port `8080` already in use:** TracePilot frontend runs on `8081` (private) and `8090` (isolated guest stack).
+- **Cloudflare Quick Tunnel drops on QUIC:** Run `cloudflared tunnel --no-autoupdate --protocol http2 --url http://127.0.0.1:8090`, update `DEMO_PUBLIC_ORIGIN` in `.env.demo`, and run `docker compose -f docker-compose.demo.yml --env-file .env.demo up -d --no-deps api`.
+- **Adminer MySQL login:** Dev compose binds Adminer strictly to `127.0.0.1:8085` (never expose publicly). Copy `MYSQL_PASSWORD` from `.env` or the fallback default in `docker-compose.yml`.
+- **Disk monitoring:** Inside Docker, `/api/v1/monitoring/health` reports the **Docker VM** filesystem (`container_vm_filesystem`). Monitor Windows host `C:` free space separately before builds.
 
 ---
 
-## Additional Docs
-- [PHASE_4_PLAN.md](PHASE_4_PLAN.md) · [PHASE_4_STATUS.md](PHASE_4_STATUS.md) · [FINAL_PHASE_4_REPORT.md](FINAL_PHASE_4_REPORT.md)
-- [ML_ARCHITECTURE.md](ML_ARCHITECTURE.md) · [DATASET_DOCUMENTATION.md](DATASET_DOCUMENTATION.md) · [MODEL_EVALUATION.md](MODEL_EVALUATION.md) · [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)
-- [FINAL_PHASE_3_REPORT.md](FINAL_PHASE_3_REPORT.md)
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Boundaries, Mermaid diagram, database schema, API reference
-- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Sample-only public deployment guide & rollback plan
-- [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) — 3-minute recruiter walkthrough script
-- [evaluation/README.md](evaluation/README.md) — Evaluation benchmark methodology
-- [TASKS.md](TASKS.md) — Complete phase-by-phase build checklist
+## 12. License
+Recommended license: **MIT License** (see [docs/GITHUB_LAUNCH_KIT.md](docs/GITHUB_LAUNCH_KIT.md)).
