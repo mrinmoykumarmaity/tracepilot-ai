@@ -22,6 +22,7 @@ frontend/.vite/
 .env
 .env.*
 !.env.example
+!.env.demo.example
 *.key
 *.pem
 *.db
@@ -41,6 +42,9 @@ logs/
 *.bak
 tests/e2e/screenshots/
 tests/e2e/screenshots_phase6a/
+backups/
+*.sql
+*.sql.gz
 
 # OS / Editor
 .DS_Store

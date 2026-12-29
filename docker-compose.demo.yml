@@ -1,0 +1,132 @@
+# TracePilot Isolated Public Demo Environment (Phase 6B)
+#
+# Security boundaries enforced:
+# - UPLOAD_MODE=sample_only (private file uploads disabled globally)
+# - AI_ENABLED=false & GROQ_ENABLED=false (deterministic rules + ML + RAG only; ZERO paid AI calls)
+# - Isolated demo volumes (NEVER touches private mysql_data / uploads_data / chroma_data)
+# - NO Adminer service
+# - NO exposed MySQL port (3306 stays strictly inside internal demo network)
+# - NO exposed backend API port (only frontend Nginx binds to 127.0.0.1:8090 ready for a TLS proxy/tunnel)
+#
+# Do NOT start a public tunnel until secrets are configured in .env.demo.
+# Usage:
+#   Copy-Item .env.demo.example .env.demo
+#   # Fill strong random secrets in .env.demo
+#   docker compose -f docker-compose.demo.yml --env-file .env.demo up -d --build
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: tracepilot-demo-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DEMO_MYSQL_ROOT_PASSWORD:?Set DEMO_MYSQL_ROOT_PASSWORD in .env.demo}
+      MYSQL_DATABASE: tracepilot_demo
+      MYSQL_USER: tracepilot_demo
+      MYSQL_PASSWORD: ${DEMO_MYSQL_PASSWORD:?Set DEMO_MYSQL_PASSWORD in .env.demo}
+    volumes:
+      - demo_mysql_data:/var/lib/mysql
+    networks:
+      - demo_internal
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DEMO_MYSQL_ROOT_PASSWORD}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: tracepilot-demo-api
+    restart: unless-stopped
+    environment:
+      APP_ENV: production
+      DATABASE_URL: mysql+pymysql://tracepilot_demo:${DEMO_MYSQL_PASSWORD}@mysql:3306/tracepilot_demo
+      JWT_SECRET: ${DEMO_JWT_SECRET:?Set a strong random 32+ char DEMO_JWT_SECRET in .env.demo}
+      JWT_ISSUER: tracepilot-demo-api
+      JWT_AUDIENCE: tracepilot-demo-web
+      UPLOAD_MODE: sample_only
+      PRIVATE_STORAGE_DIR: /data/private_uploads
+      RUNBOOKS_DIR: /app/runbooks
+      SAMPLES_DIR: /app/samples/data
+      CORS_ORIGINS: ${DEMO_PUBLIC_ORIGIN:-http://localhost:8090}
+      CHROMA_PERSIST_DIR: /data/chroma_data
+      ANONYMIZED_TELEMETRY: "False"
+      AI_ENABLED: "false"
+      AI_PROVIDER: disabled
+      GROQ_ENABLED: "false"
+      GROQ_API_KEY: ""
+    volumes:
+      - demo_uploads_data:/data/private_uploads
+      - demo_chroma_data:/data/chroma_data
+    networks:
+      - demo_internal
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  worker:
+    build:
+      context: .
+      dockerfile: worker/Dockerfile
+    container_name: tracepilot-demo-worker
+    restart: unless-stopped
+    environment:
+      APP_ENV: production
+      DATABASE_URL: mysql+pymysql://tracepilot_demo:${DEMO_MYSQL_PASSWORD}@mysql:3306/tracepilot_demo
+      UPLOAD_MODE: sample_only
+      PRIVATE_STORAGE_DIR: /data/private_uploads
+      RUNBOOKS_DIR: /app/runbooks
+      SAMPLES_DIR: /app/samples/data
+      CHROMA_PERSIST_DIR: /data/chroma_data
+      ANONYMIZED_TELEMETRY: "False"
+      AI_ENABLED: "false"
+      AI_PROVIDER: disabled
+      GROQ_ENABLED: "false"
+      GROQ_API_KEY: ""
+    volumes:
+      - demo_uploads_data:/data/private_uploads
+      - demo_chroma_data:/data/chroma_data
+    networks:
+      - demo_internal
+    depends_on:
+      mysql:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import time, pathlib, sys; p=pathlib.Path('/tmp/worker_heartbeat'); sys.exit(0 if p.exists() and time.time()-float(p.read_text())<30 else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  frontend:
+    build:
+      context: frontend
+      dockerfile: Dockerfile
+    container_name: tracepilot-demo-frontend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8090:80"
+    networks:
+      - demo_internal
+    depends_on:
+      api:
+        condition: service_healthy
+
+networks:
+  demo_internal:
+    driver: bridge
+
+volumes:
+  demo_mysql_data:
+  demo_uploads_data:
+  demo_chroma_data:
