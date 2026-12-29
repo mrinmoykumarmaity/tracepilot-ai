@@ -213,31 +213,36 @@ def process_claimed_job(db: Session, case_id: str, lease_token: str) -> bool:
             "first_affected_minute": cls_result["first_affected_minute"],
         }
 
-        ai_enabled = bool(settings.ai_enabled and requested_provider != "disabled")
         # Derive Source.BUILTIN_SAMPLE strictly from server-owned DB record matching bundled manifest
         manifest_ids = {s["sample_id"].upper() for s in load_sample_manifest()}
         verified_builtin = bool(case.is_sample and case.sample_id and case.sample_id.upper() in manifest_ids)
 
-        wf_out = run_multi_agent_workflow(
-            case_id=case.id,
-            service=case.service,
-            classification=cls_result["classification"],
-            is_sample=case.is_sample,
-            verified_builtin_sample=verified_builtin,
-            requested_provider=requested_provider,
-            permitted_facts=permitted_facts,
-            evidence_items=cls_result["evidence"],
-            retrieved_guides=retrieved_guides,
-            rag_source=retrieval_src,
-            rules_finding=cls_result["finding"],
-            rules_actions=actions,
-            rules_limitations=cls_result["limitations"],
-            input_quality_dict=cls_result["input_quality"].model_dump(),
-            ai_enabled=ai_enabled,
-            budget_seconds=18.0,
-            anomaly_summary_dict=anomaly_summary.model_dump(),
-            historical_comparison_dict=hist_cmp.model_dump(),
-        )
+        # Atomic in-flight reservation double-guard preventing concurrent quota overruns
+        from app.demo_quota import reserve_demo_ai_quota
+        with reserve_demo_ai_quota(db, case.owner_id, requested_provider) as (eff_provider, worker_quota_fb):
+            ai_enabled = bool(settings.ai_enabled and eff_provider != "disabled")
+            wf_out = run_multi_agent_workflow(
+                case_id=case.id,
+                service=case.service,
+                classification=cls_result["classification"],
+                is_sample=case.is_sample,
+                verified_builtin_sample=verified_builtin,
+                requested_provider=eff_provider,
+                permitted_facts=permitted_facts,
+                evidence_items=cls_result["evidence"],
+                retrieved_guides=retrieved_guides,
+                rag_source=retrieval_src,
+                rules_finding=cls_result["finding"],
+                rules_actions=actions,
+                rules_limitations=cls_result["limitations"],
+                input_quality_dict=cls_result["input_quality"].model_dump(),
+                ai_enabled=ai_enabled,
+                budget_seconds=18.0,
+                anomaly_summary_dict=anomaly_summary.model_dump(),
+                historical_comparison_dict=hist_cmp.model_dump(),
+            )
+        if worker_quota_fb and not wf_out.get("fallback_reason"):
+            wf_out["fallback_reason"] = worker_quota_fb
         timings["explanation_ms"] = round((time.perf_counter() - t3) * 1000.0, 2)
 
         rag_ctx = wf_out.get("rag_context") or RAGContextSummary(

@@ -165,11 +165,13 @@ export const WorkspacePage: React.FC<WorkspacePageProps> = ({
               id="workspace-provider-select"
               value={aiProvider}
               onChange={onChangeAIProvider}
-              privateOnly={session?.role === 'guest'}
+              privateOnly={session?.role === 'guest' && !aiStatus?.ai_enabled}
             />
             {session?.role === 'guest' && (
               <p className="text-[11px] text-amber-800">
-                Demo guest mode uses deterministic rules-only fallback (no paid API calls).
+                {aiStatus?.ai_enabled
+                  ? 'Guest Access: sample-only investigations · daily AI usage limits apply with automatic rules-only fallback.'
+                  : 'Guest Access uses deterministic rules-only fallback (no paid API calls).'}
               </p>
             )}
             <button
@@ -273,7 +275,7 @@ export const WorkspacePage: React.FC<WorkspacePageProps> = ({
                     </>
                   ) : (
                     <>
-                      Run {s.sample_id} ({session?.role === 'guest' ? 'rules' : aiProvider})
+                      Run {s.sample_id} ({session?.role === 'guest' && !aiStatus?.ai_enabled ? 'rules' : aiProvider})
                       <ArrowRight className="h-3.5 w-3.5" />
                     </>
                   )}

@@ -238,7 +238,7 @@ function AppInner() {
         theme={theme}
         onToggleTheme={toggleTheme}
         launchingDemo={launchingSampleId === 'INC-042'}
-        onTryLiveDemo={() => handleTrySample('INC-042', true, 'ollama')}
+        onTryLiveDemo={() => handleTrySample('INC-042', true, aiStatus?.ai_enabled ? 'auto' : 'ollama')}
         onOpenWorkspace={() => setRoute('workspace')}
         onOpenLogin={() => setRoute('login')}
       />

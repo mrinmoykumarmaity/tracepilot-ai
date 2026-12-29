@@ -33,6 +33,7 @@ from tracepilot_shared.redaction import redact_text, safe_identifier
 from tracepilot_shared.schemas import AnalyzeRequest, QuestionRequest, VerifiedReport
 
 from app.config import get_settings
+from app.demo_quota import apply_demo_quota, reserve_demo_ai_quota
 from app.db import get_db
 from app.models import Case, ChatMessageRecord, Evidence, Job, ProviderMetric, Report, Upload, User
 from app.queue import count_active_cases_for_owner
@@ -122,9 +123,12 @@ async def create_case(
     requested_provider = (ai_provider or settings.ai_provider or "auto").strip().lower()
     if requested_provider not in ("ollama", "groq", "auto", "compare", "disabled"):
         raise _err(status.HTTP_422_UNPROCESSABLE_ENTITY, "INVALID_AI_PROVIDER", "ai_provider must be one of: ollama, groq, auto, compare, disabled.", request)
-    # Demo / guest isolation: prevent unrestricted external paid API calls in recruiter demo mode
-    if user.role == "guest":
-        requested_provider = "disabled"
+    # Demo / sample-only mode: enforce server-side guest & global daily AI quotas (rules-only fallback when exhausted)
+    if settings.upload_mode == "sample_only" or user.role == "guest":
+        if not settings.ai_enabled:
+            requested_provider = "disabled"
+        else:
+            requested_provider, _q_fb = apply_demo_quota(db, user.id, requested_provider)
 
     if is_sample and (log_file is not None or (pcap_file is not None and (pcap_file.filename or "").strip())):
         raise _err(
@@ -618,24 +622,27 @@ def reanalyze_case_with_ai(
         "first_affected_minute": current.first_affected_minute,
     }
 
-    wf_out = run_multi_agent_workflow(
-        case_id=current.case_id,
-        service=current.service,
-        classification=current.classification,
-        is_sample=case.is_sample,
-        verified_builtin_sample=verified_builtin,
-        requested_provider=payload.provider,
-        permitted_facts=permitted_facts,
-        evidence_items=current.evidence,
-        retrieved_guides=retrieved_guides,
-        rag_source=retrieval_src,
-        rules_finding=current.finding,
-        rules_actions=current.actions,
-        rules_limitations=current.limitations,
-        input_quality_dict=current.input_quality.model_dump(),
-        ai_enabled=bool(settings.ai_enabled),
-        budget_seconds=18.0,
-    )
+    with reserve_demo_ai_quota(db, user.id, payload.provider) as (eff_provider, quota_fb):
+        wf_out = run_multi_agent_workflow(
+            case_id=current.case_id,
+            service=current.service,
+            classification=current.classification,
+            is_sample=case.is_sample,
+            verified_builtin_sample=verified_builtin,
+            requested_provider=eff_provider,
+            permitted_facts=permitted_facts,
+            evidence_items=current.evidence,
+            retrieved_guides=retrieved_guides,
+            rag_source=retrieval_src,
+            rules_finding=current.finding,
+            rules_actions=current.actions,
+            rules_limitations=current.limitations,
+            input_quality_dict=current.input_quality.model_dump(),
+            ai_enabled=bool(settings.ai_enabled and eff_provider != "disabled"),
+            budget_seconds=18.0,
+        )
+    if quota_fb and not wf_out.get("fallback_reason"):
+        wf_out["fallback_reason"] = quota_fb
 
     updated_versions = ReportVersions(
         rules_version=RULES_VERSION,
@@ -772,13 +779,16 @@ def ask_case_question(
     )
     db.commit()
 
-    res = answer_case_question(
-        report=verified,
-        question=payload.question,
-        requested_provider=payload.provider,
-        history=payload.history,
-        db=db,
-    )
+    with reserve_demo_ai_quota(db, user.id, payload.provider or "auto") as (eff_chat_provider, chat_quota_fb):
+        res = answer_case_question(
+            report=verified,
+            question=payload.question,
+            requested_provider=eff_chat_provider,
+            history=payload.history,
+            db=db,
+        )
+    if chat_quota_fb and not res.fallback_reason:
+        res.fallback_reason = chat_quota_fb
 
     now_a = datetime.now(timezone.utc)
     db.add(
@@ -802,7 +812,27 @@ def ask_case_question(
             created_at=now_a,
         )
     )
-    if res.provider in ("ollama", "groq", "rules_only"):
+    if res.variants:
+        for v in res.variants:
+            if v.provider in ("ollama", "groq", "rules_only"):
+                db.add(
+                    ProviderMetric(
+                        id=f"pm-{secrets.token_hex(8)}",
+                        case_id=case.id,
+                        operation="chatbot",
+                        provider=v.provider,
+                        model=v.model,
+                        mode=v.mode,
+                        verified=res.in_scope,
+                        is_sample=case.is_sample,
+                        latency_ms=v.latency_ms,
+                        prompt_tokens=v.usage.prompt_tokens if v.usage else None,
+                        completion_tokens=v.usage.completion_tokens if v.usage else None,
+                        total_tokens=v.usage.total_tokens if v.usage else None,
+                        fallback_reason=v.fallback_reason,
+                    )
+                )
+    elif res.provider in ("ollama", "groq", "rules_only"):
         db.add(
             ProviderMetric(
                 id=f"pm-{secrets.token_hex(8)}",

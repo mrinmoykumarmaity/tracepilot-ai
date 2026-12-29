@@ -68,12 +68,12 @@ def system_health(
 
     Guest/demo sessions are blocked from accessing operational/administrative metrics.
     """
-    if user.role == "guest":
+    if user.role == "guest" or get_settings().upload_mode == "sample_only":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={
                 "error_code": "DEMO_ADMIN_RESTRICTED",
-                "message": "Operational system health metrics are restricted to signed-in workspace accounts.",
+                "message": "Operational system health metrics are restricted to signed-in private workspace accounts.",
                 "request_id": getattr(request.state, "request_id", "unknown"),
             },
         )

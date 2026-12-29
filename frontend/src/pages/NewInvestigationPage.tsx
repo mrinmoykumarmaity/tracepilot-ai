@@ -128,8 +128,8 @@ export const NewInvestigationPage: React.FC<NewInvestigationPageProps> = ({
                 <Lock className="mt-0.5 h-4 w-4 shrink-0" />
                 <div>
                   {uploadMode === 'sample_only'
-                    ? 'Private uploads are disabled in sample-only demo mode.'
-                    : 'Guest demo sessions are restricted to curated synthetic samples. Sign in as a workspace user to upload private files.'}
+                    ? 'Private uploads are disabled in Guest Access (sample-only investigations).'
+                    : 'Guest User sessions are restricted to curated sample investigations. Sign in as a workspace user to upload private files.'}
                 </div>
               </div>
               {uploadMode !== 'sample_only' && (
@@ -306,7 +306,6 @@ export const NewInvestigationPage: React.FC<NewInvestigationPageProps> = ({
             id="sample-provider-select"
             value={aiProvider}
             onChange={onChangeAIProvider}
-            privateOnly={session?.role === 'guest'}
           />
           <label className="flex items-center gap-2 pt-1 text-xs text-slate-700">
             <input

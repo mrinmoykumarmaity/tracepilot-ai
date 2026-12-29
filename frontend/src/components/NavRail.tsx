@@ -110,7 +110,7 @@ export const NavRail: React.FC<NavRailProps> = ({
               Mode
             </div>
             <div className="mt-0.5 text-xs font-medium text-navy">
-              {uploadMode === 'sample_only' || isGuest ? 'Sample-Only Demo' : 'Private + Samples'}
+              {uploadMode === 'sample_only' || isGuest ? 'Guest Access' : 'Private + Samples'}
             </div>
             <div className="mt-1 flex items-center gap-1.5 text-[11px] text-amber-700">
               <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
@@ -122,10 +122,10 @@ export const NavRail: React.FC<NavRailProps> = ({
             <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
               <div className="min-w-0">
                 <div className="truncate text-xs font-semibold text-navy">
-                  {session.role === 'guest' ? 'Demo Guest' : session.login}
+                  {session.role === 'guest' ? 'Guest User' : session.login}
                 </div>
                 <div className="text-[11px] text-slate-500">
-                  {session.role === 'guest' ? 'Synthetic samples only' : 'Signed in'}
+                  {session.role === 'guest' ? 'Sample-only · Daily AI limits' : 'Signed in'}
                 </div>
               </div>
               <button

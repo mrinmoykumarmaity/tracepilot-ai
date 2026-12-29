@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -16,8 +16,11 @@ for p in (PROJECT_ROOT / "shared", PROJECT_ROOT / "worker"):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
+from app.config import get_settings
+from app.demo_quota import get_demo_quota_status
 from app.db import get_db
-from app.models import ProviderMetric
+from app.models import ProviderMetric, User
+from app.security import get_current_user
 
 router = APIRouter(prefix="/ai", tags=["ai"])
 
@@ -118,8 +121,23 @@ def get_provider_metrics(db: Session = Depends(get_db)):
     }
 
 
+@router.get("/demo-quota")
+def get_my_demo_quota(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Return remaining public-demo AI call quota for the current session and global UTC day."""
+    return get_demo_quota_status(db, user.id)
+
+
 @router.post("/rag/reindex")
-def reindex_rag(db: Session = Depends(get_db)):
+def reindex_rag(request: Request, db: Session = Depends(get_db)):
     """Rebuild the persistent ChromaDB runbook collection (runbooks only; zero incident data)."""
+    if get_settings().upload_mode == "sample_only":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "error_code": "DEMO_ADMIN_RESTRICTED",
+                "message": "Runbook reindexing is disabled in public demo mode.",
+                "request_id": getattr(request.state, "request_id", "unknown"),
+            },
+        )
     from app_worker.rag import index_runbooks_to_chroma
     return index_runbooks_to_chroma(db, force_reindex=True)

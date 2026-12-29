@@ -152,7 +152,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
         </button>
 
         <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-3 text-[11px] text-slate-600">
-          <div className="font-semibold text-navy">Local Demo Accounts (for owner-isolation testing)</div>
+          <div className="font-semibold text-navy">Local Test Accounts (for owner-isolation testing)</div>
           <div className="mt-1 font-mono">
             alice@tracepilot.demo / TracePilot!Alice2026
             <br />

@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.db import get_db
 from app.models import User
 from app.rate_limit import auth_limiter, enforce_rate_limit
@@ -63,6 +64,15 @@ class SessionResponse(BaseModel):
 def register_user(payload: RegisterRequest, request: Request, db: Session = Depends(get_db)):
     enforce_rate_limit(request, auth_limiter, key_suffix="register")
     req_id = getattr(request.state, "request_id", "unknown")
+    if get_settings().upload_mode == "sample_only":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "error_code": "REGISTRATION_DISABLED",
+                "message": "Account registration is disabled in public demo mode. Use the guest demo session.",
+                "request_id": req_id,
+            },
+        )
     normalized_login = payload.login.strip().lower()
     if not _EMAIL_RE.match(normalized_login):
         raise HTTPException(
@@ -139,6 +149,15 @@ def create_session(payload: SessionRequest, request: Request, db: Session = Depe
             sample_only=True,
         )
 
+    if get_settings().upload_mode == "sample_only":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "error_code": "DEMO_GUEST_ONLY",
+                "message": "Password sign-in is disabled in public demo mode. Continue as a guest demo session.",
+                "request_id": req_id,
+            },
+        )
     if not payload.login or not payload.password:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,

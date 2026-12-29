@@ -67,6 +67,10 @@ class Settings(BaseSettings):
     groq_api_key: str = ""
     groq_model: str = "llama-3.1-8b-instant"
 
+    # Public demo AI rate/quota limits (enforced when UPLOAD_MODE=sample_only)
+    demo_ai_max_calls_per_guest: int = 6
+    demo_ai_max_calls_global_per_day: int = 40
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

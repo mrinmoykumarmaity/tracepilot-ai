@@ -106,7 +106,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 className="inline-flex items-center gap-2 rounded-xl bg-cobalt px-5 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-cobalt-hover disabled:opacity-60"
               >
                 <Play className="h-4 w-4 fill-current" />
-                {launchingDemo ? 'Starting demo…' : 'Try Live Demo'}
+                {launchingDemo ? 'Launching…' : 'Launch TracePilot'}
               </button>
               <button
                 type="button"
@@ -121,7 +121,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="flex flex-wrap gap-x-6 gap-y-2 pt-2 text-xs text-slate-600">
               <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                No API key required for demo
+                No API key required · Sample-only guest access · Daily AI limits apply
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Lock className="h-3.5 w-3.5 text-teal-600" />
@@ -436,7 +436,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   </li>
                   <li className="flex gap-2">
                     <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-600" />
-                    <span><strong>Demo mode isolation:</strong> guest sessions are sample-only, blocked from private uploads, other users&apos; cases, paid AI APIs, and admin health metrics.</span>
+                    <span><strong>Guest access isolation:</strong> guest sessions are sample-only, blocked from private uploads, other users&apos; cases, registration, and admin health metrics.</span>
                   </li>
                   <li className="flex gap-2">
                     <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-600" />
@@ -449,7 +449,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-cobalt px-4 py-2.5 text-sm font-semibold text-white hover:bg-cobalt-hover"
                 >
                   <Play className="h-4 w-4 fill-current" />
-                  Explore Synthetic Demo
+                  Launch Investigation Workspace
                 </button>
               </div>
             </div>
@@ -467,9 +467,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
           <div className="flex flex-wrap items-center gap-4">
             <button type="button" onClick={onOpenWorkspace} className="hover:text-navy">Workspace</button>
-            <button type="button" onClick={onTryLiveDemo} className="hover:text-navy">Live Demo</button>
+            <button type="button" onClick={onTryLiveDemo} className="hover:text-navy">Launch TracePilot</button>
             <button type="button" onClick={onOpenLogin} className="hover:text-navy">Sign In</button>
-            <span>Synthetic demo data only</span>
+            <span>Sample-only guest access · Daily AI limits apply</span>
           </div>
         </div>
       </footer>

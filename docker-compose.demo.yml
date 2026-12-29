@@ -1,18 +1,17 @@
-# TracePilot Isolated Public Demo Environment (Phase 6B)
+# TracePilot Isolated Public Demo Environment (Phase 6D — Live AI Enabled with Server-Side Quotas)
 #
 # Security boundaries enforced:
-# - UPLOAD_MODE=sample_only (private file uploads disabled globally)
-# - AI_ENABLED=false & GROQ_ENABLED=false (deterministic rules + ML + RAG only; ZERO paid AI calls)
+# - UPLOAD_MODE=sample_only (private uploads, registration, password login, admin health & reindex ALL return 403)
+# - Live AI enabled ONLY for synthetic demo samples with strict SQL-backed quotas:
+#     DEMO_AI_MAX_CALLS_PER_GUEST=6 per guest / UTC day
+#     DEMO_AI_MAX_CALLS_GLOBAL_PER_DAY=40 across ALL demo guests / UTC day
+#     Automatic deterministic rules-only fallback when either limit is reached
 # - Isolated demo volumes (NEVER touches private mysql_data / uploads_data / chroma_data)
 # - NO Adminer service
 # - NO exposed MySQL port (3306 stays strictly inside internal demo network)
-# - NO exposed backend API port (only frontend Nginx binds to 127.0.0.1:8090 ready for a TLS proxy/tunnel)
-#
-# Do NOT start a public tunnel until secrets are configured in .env.demo.
-# Usage:
-#   Copy-Item .env.demo.example .env.demo
-#   # Fill strong random secrets in .env.demo
-#   docker compose -f docker-compose.demo.yml --env-file .env.demo up -d --build
+# - NO exposed backend API port (only frontend Nginx binds to 127.0.0.1:8090 ready for Cloudflare Tunnel)
+
+name: tracepilot-demo
 
 services:
   mysql:
@@ -54,10 +53,19 @@ services:
       CORS_ORIGINS: ${DEMO_PUBLIC_ORIGIN:-http://localhost:8090}
       CHROMA_PERSIST_DIR: /data/chroma_data
       ANONYMIZED_TELEMETRY: "False"
-      AI_ENABLED: "false"
-      AI_PROVIDER: disabled
-      GROQ_ENABLED: "false"
-      GROQ_API_KEY: ""
+      AI_ENABLED: "true"
+      AI_PROVIDER: auto
+      AI_TIMEOUT_SECONDS: "30"
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      OLLAMA_MODEL: ${DEMO_OLLAMA_MODEL:-llama3.2}
+      OLLAMA_EMBED_MODEL: nomic-embed-text
+      GROQ_ENABLED: "true"
+      GROQ_API_KEY: ${DEMO_GROQ_API_KEY:-}
+      GROQ_MODEL: ${DEMO_GROQ_MODEL:-openai/gpt-oss-20b}
+      DEMO_AI_MAX_CALLS_PER_GUEST: ${DEMO_AI_MAX_CALLS_PER_GUEST:-6}
+      DEMO_AI_MAX_CALLS_GLOBAL_PER_DAY: ${DEMO_AI_MAX_CALLS_GLOBAL_PER_DAY:-40}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - demo_uploads_data:/data/private_uploads
       - demo_chroma_data:/data/chroma_data
@@ -87,10 +95,19 @@ services:
       SAMPLES_DIR: /app/samples/data
       CHROMA_PERSIST_DIR: /data/chroma_data
       ANONYMIZED_TELEMETRY: "False"
-      AI_ENABLED: "false"
-      AI_PROVIDER: disabled
-      GROQ_ENABLED: "false"
-      GROQ_API_KEY: ""
+      AI_ENABLED: "true"
+      AI_PROVIDER: auto
+      AI_TIMEOUT_SECONDS: "30"
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      OLLAMA_MODEL: ${DEMO_OLLAMA_MODEL:-llama3.2}
+      OLLAMA_EMBED_MODEL: nomic-embed-text
+      GROQ_ENABLED: "true"
+      GROQ_API_KEY: ${DEMO_GROQ_API_KEY:-}
+      GROQ_MODEL: ${DEMO_GROQ_MODEL:-openai/gpt-oss-20b}
+      DEMO_AI_MAX_CALLS_PER_GUEST: ${DEMO_AI_MAX_CALLS_PER_GUEST:-6}
+      DEMO_AI_MAX_CALLS_GLOBAL_PER_DAY: ${DEMO_AI_MAX_CALLS_GLOBAL_PER_DAY:-40}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - demo_uploads_data:/data/private_uploads
       - demo_chroma_data:/data/chroma_data
